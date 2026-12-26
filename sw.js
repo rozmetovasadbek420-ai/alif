@@ -1,5 +1,5 @@
 // Открывает игру без интернета. Сначала сеть, чтобы обновления приходили сразу; если сети нет, берётся копия. Звук не сохраняется.
-const CACHE = 'alif-v3';
+const CACHE = 'alif-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'data.js', 'lessons.js', 'course.js', 'stages.js', 'guide.js', 'mouth.js', 'voices.js', 'quran.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));

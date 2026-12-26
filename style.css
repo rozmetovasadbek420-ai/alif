@@ -214,3 +214,45 @@ dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1f
 .play>.under{position:sticky;bottom:0;z-index:2;background:var(--bg);padding-block:8px calc(12px + env(safe-area-inset-bottom,0px));min-height:0;align-items:end}
 .under:has(#bk){grid-template-columns:auto minmax(0,1fr)}.under #bk{order:-1}.under p:empty{display:none}
 .play{padding-bottom:0}
+
+/* новые задания */
+.gridt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%}.gridt .opt{padding:0;font-size:38px;min-height:72px}
+.row4{display:flex;gap:10px;justify-content:center;width:100%}.row4 span{width:62px;height:70px;border-radius:16px;border:3px dashed var(--line);font-size:36px;line-height:1.7;font-weight:700}.row4 .fill{border:0;background:light-dark(#d3f3ee,#11504f)}
+.flips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%}.card{min-height:96px;border-radius:18px;background:var(--tile);color:transparent;padding:4px;font-weight:700;font-size:15px;line-height:1.15;position:relative;box-shadow:0 4px 0 var(--tile2);transition:background .15s}.card::before{content:"";position:absolute;inset:0;margin:auto;width:42px;height:42px;background:#ffffff40;clip-path:var(--star)}.card.up,.card.done{background:var(--soft);color:var(--ink);box-shadow:0 4px 0 var(--line)}.card.up::before,.card.done::before{display:none}.card.done{background:light-dark(#d3f3ee,#11504f)}.card .ar{font-size:44px;line-height:1.5}
+.snd{display:grid;place-items:center;color:var(--ok)}.snd svg{width:34px;height:34px}
+.rd{font-size:clamp(64px,17vw,92px)}.opts.two .opt{font-size:17px}
+.taps{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;direction:rtl;width:100%}.taps .opt{font-size:clamp(28px,6.6vw,36px);line-height:2;padding:2px 16px;min-height:0;font-weight:400}.taps .opt:disabled:not(.good,.wrong){opacity:.75}
+.slot.qr{font-size:clamp(28px,6.6vw,38px);line-height:2;min-height:92px}
+.pad{width:min(100%,320px);aspect-ratio:1;border-radius:28px;background:var(--soft);overflow:hidden;border:2px solid var(--line)}.pad canvas{width:100%;height:100%;display:block;touch-action:none;cursor:crosshair;color:var(--ink)}
+.boxes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.boxes span{min-width:60px;padding:0 10px;border-radius:16px;background:var(--soft);font-size:44px;line-height:1.75;font-weight:700}.boxes .gap{border:3px dashed var(--ok);background:none;min-height:78px}
+.glyph mark{background:none;color:var(--bad)}
+/* ответ виден сразу: нижняя панель меняет цвет */
+.play>.under{margin-inline:-20px;padding-inline:20px;border-radius:24px 24px 0 0;transition:background .15s}
+.under.st-ok{background:light-dark(#d3f3ee,#11504f)}.under.st-no{background:light-dark(#fde1e8,#571d30)}.under.st-skip{background:var(--soft)}
+.under.st-ok p,.under.st-no p,.under.st-skip p{font-size:18px;padding-top:6px}.under.st-skip p{color:inherit}
+.body{animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.opt{transition:background .12s,border-color .12s,transform .08s}.opt:active:enabled{transform:translateY(2px)}
+/* победа */
+.win{position:relative;display:grid;place-items:center;min-height:150px}.win .three{gap:14px;align-items:center}.win .s:nth-child(2){width:88px;height:88px}.win .s.on{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}.win .s:nth-child(2){animation-delay:.12s}.win .s:nth-child(3){animation-delay:.24s}
+@keyframes pop{from{transform:scale(0) rotate(-60deg)}}
+.win u{position:absolute;width:12px;height:12px;background:#f2b705;clip-path:var(--star);animation:fly .9s var(--d) ease-out both}.win u:nth-child(3n){background:var(--pom)}.win u:nth-child(3n+1){background:var(--ok)}
+@keyframes fly{from{transform:rotate(var(--a)) translateX(20px) scale(.4);opacity:1}to{transform:rotate(var(--a)) translateX(150px) scale(1);opacity:0}}
+.score{font-size:120px;line-height:1;font-weight:800;color:var(--ok)}
+.mins{display:flex;gap:26px;align-items:baseline;font-weight:700}.mins b{font-size:46px;line-height:1;color:var(--bad);min-width:62px}
+/* главная */
+.daily{background:var(--night);color:#fff;padding-block:22px}.daily .wrap{max-width:1040px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:20px 40px;align-items:center}
+.week{display:flex;gap:18px;align-items:center}.week h2{font-size:20px;font-weight:700}.week ol{list-style:none;display:flex;gap:10px;margin:10px 0 0;padding:0;font-size:13px}.week li{display:grid;justify-items:center;gap:3px;opacity:.8}.week li i{width:22px;height:22px;background:#ffffff38;clip-path:var(--star)}.week .on i{background:var(--gold)}.week .now{opacity:1;font-weight:700}.week .now:not(.on) i{background:#fff9}
+.ring{--c:var(--gold);flex:none;width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(closest-side,var(--night) 78%,transparent 80%),conic-gradient(var(--c) calc(var(--p)*1%),#ffffff2b 0)}.ring b{font-size:28px;font-weight:800}
+.daily .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px}
+/* игры */
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:12px}.games button{display:grid;gap:4px;align-content:start;justify-items:start;text-align:left;background:#ffffff1a;border-radius:20px;padding:14px;color:#fff}.games button:hover{background:#ffffff2e}.games b{font-size:18px;line-height:1.25}.games small{font-size:14px;line-height:1.35}
+.gi{display:grid;place-items:center;min-width:58px;height:58px;padding:0 10px;border-radius:16px;background:#fff;color:var(--night);font:700 26px/1.6 var(--ar);margin-bottom:6px}.gi svg{width:30px;height:30px;color:var(--tile)}
+/* заучивание */
+.line.half .word:nth-child(even) .ar,.line.none .word .ar{filter:blur(13px)}.line .word.seen .ar{filter:none!important}
+.play .word .ar{font-size:clamp(32px,7.4vw,44px)}
+@media(max-width:640px){.hero .wrap{grid-template-columns:minmax(0,1fr) 128px;gap:12px;align-items:end;padding-top:26px}.hero .say{padding-bottom:26px;gap:14px}.hero h1{font-size:clamp(28px,7.6vw,34px)}.arch{width:128px;justify-self:end}.arch span{font-size:70px}.hero .ex .btn{padding-inline:18px}}
+@media(prefers-reduced-motion:reduce){.body,.win *{animation:none!important}.win u{display:none}}
+
+.btn:disabled{opacity:.45;box-shadow:none}
+.opts .opt:last-child:nth-child(odd){grid-column:1/-1}
+@media(max-width:380px){.hero .wrap{grid-template-columns:minmax(0,1fr) 100px}.arch{width:100px}.arch span{font-size:56px}.hero .ex .btn{padding-inline:15px}.daily .stats{gap:6px 12px}.daily .stats span{font-size:15px}}
