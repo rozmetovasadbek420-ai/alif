@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Алиф: чтение Корана с нуля</title>
-<meta name="description" content="Игра-путь от первой арабской буквы до чтения коротких сур: уровни, звёзды, голос чтеца.">
+<meta name="description" content="Поэтапный курс чтения Корана: от первой арабской буквы до всех 114 сур. Семь ступеней, голос чтеца, правила таджвида.">
 <meta name="theme-color" content="#0b7f7d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Алиф">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Golos+Text:wght@400;500;700;800&family=Scheherazade+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Golos+Text:wght@400;500;700;800&family=Scheherazade+New:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,7 +20,12 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="data.js"></script>
 <script src="lessons.js"></script>
+<script src="course.js"></script>
+<script src="stages.js"></script>
+<script src="guide.js"></script>
+<script src="mouth.js"></script>
 <script src="app.js"></script>
+<script>if (!window.ALIF) document.getElementById('app').innerHTML = '<div class="play"><div class="body"><h2>Игра загрузилась не полностью</h2><p class="hint">Проверьте интернет и откройте её ещё раз. Ваш прогресс сохранён.</p><button class="btn" onclick="location.reload()">Открыть ещё раз</button></div></div>';</script>
 <script>if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
