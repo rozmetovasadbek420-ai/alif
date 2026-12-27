@@ -1,6 +1,6 @@
 'use strict';
 {
-const D = window.QDATA, L = window.LESSONS, { STAGES, JOIN, TAJWID, LETTER_SAY, SURAHS, COURSE, VOICE, LETTER_MORE, PAIRS, SILENT, SPECIAL, BEFORE, TERMS, MOUTH } = window, app = document.getElementById('app');
+const D = window.QDATA, L = window.LESSONS, { STAGES, JOIN, TAJWID, LETTER_SAY, SURAHS, COURSE, VOICE, LETTER_MORE, PAIRS, SILENT, SPECIAL, BEFORE, TERMS, MOUTH, LOOK, HOWTO, START, NEEDS, ORDER } = window, app = document.getElementById('app');
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const rnd = n => Math.floor(Math.random() * n);
 const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -8,7 +8,7 @@ const one = a => a[rnd(a.length)];
 
 /* ---------- сохранение ---------- */
 const KEY = 'alif.v1';
-const S = Object.assign({ stars: {}, err: {}, days: [], read: {}, all: false, reciter: 0, gloss: true, steps: {}, pages: {}, bm: 1, pace: 2, tr: false, rev: {}, speed: 1, fs: 1, tj: false, seen: 0, log: {}, goal: 2, fx: true, best: 0, mem: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const S = Object.assign({ stars: {}, err: {}, days: [], read: {}, all: false, reciter: 0, gloss: true, steps: {}, pages: {}, bm: 1, pace: 2, tr: false, rev: {}, speed: 1, fs: 1, tj: false, seen: 0, log: {}, goal: 2, fx: true, best: 0, mem: {}, use: {}, met: {}, best2: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* без сохранения игра тоже работает */ } };
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => { if (!S.days.includes(day())) { S.days.push(day()); S.days = S.days.slice(-400); } S.log[day()] = (S.log[day()] || 0) + 1; for (const k of Object.keys(S.log).sort().slice(0, -60)) delete S.log[k]; };
@@ -19,13 +19,17 @@ const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 &
 const RECITERS = [['Аль-Хусари, учебное чтение', 'Husary_Muallim_128kbps'], ['Аль-Хусари, обычное чтение', 'Husary_128kbps'], ['Мишари Аль-Афаси', 'Alafasy_128kbps']];
 const player = new Audio(); let onEnd = null, litEl = null, playId = 0;
 const lit = el => { litEl?.classList.remove('on'); litEl = el || null; litEl?.classList.add('on'); };
-const stop = () => { playId++; onEnd = null; player.pause(); lit(); };
+const stop = () => { playId++; clearInterval(cut); onEnd = null; player.pause(); lit(); };
 const toast = t => { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); };
+let cut = 0;
 const play = (url, el, end) => {
-  stop(); const id = playId, urls = [].concat(url); lit(el); onEnd = end || null;
-  const go = k => { player.src = urls[k]; player.playbackRate = S.speed; player.play().catch(e => {
-    if (id !== playId || e.name === 'AbortError') return; if (e.name !== 'NotAllowedError' && urls[k + 1]) return go(k + 1);
-    lit(); if (onEnd) { onEnd = null; onStall?.(); } toast(e.name === 'NotAllowedError' ? 'Нажмите на кнопку со звуком ещё раз.' : 'Звук не загрузился. Проверьте интернет.'); }); };
+  stop(); const id = playId, seg = url && url.u ? url.at : null, urls = [].concat(seg ? url.u : url); lit(el); onEnd = end || null;
+  const go = k => { player.src = urls[k]; player.playbackRate = S.speed;
+    if (seg) { const set = () => { if (id === playId) player.currentTime = Math.max(0, seg[0] - .06); }; player.readyState > 0 ? set() : player.addEventListener('loadedmetadata', set, { once: true });
+      cut = setInterval(() => { if (id !== playId) return clearInterval(cut); if (player.currentTime >= seg[1] + .1) { clearInterval(cut); player.pause(); const f = onEnd; onEnd = null; lit(); f?.(); } }, 30); }
+    player.play().catch(e => {
+      if (id !== playId || e.name === 'AbortError') return; clearInterval(cut); if (e.name !== 'NotAllowedError' && urls[k + 1]) return go(k + 1);
+      lit(); if (onEnd) { onEnd = null; onStall?.(); } toast(e.name === 'NotAllowedError' ? 'Нажмите на кнопку со звуком ещё раз.' : 'Звук не загрузился. Проверьте интернет.'); }); };
   go(0);
 };
 let onStall = null;
@@ -33,13 +37,18 @@ let onStall = null;
 const blobs = {}, own = (k, c) => { const b = window.VOICES?.[k]?.[c]; if (!b) return []; return [blobs[k + c] ||= URL.createObjectURL(new Blob([Uint8Array.from(atob(b), x => x.charCodeAt(0))], { type: 'audio/mpeg' }))]; };
 const nameUrl = c => [...own('n', c), ...VOICE.base.map(b => `${b}chiqish/denoise/h_${VOICE.name[c]}.mp3`)], vowUrl = c => [...own('v', c), ...VOICE.base.map(b => `${b}tahlil/${VOICE.vowels[c]}.mp3`)];
 { const s = document.createElement('script'); s.src = 'voices.js'; s.async = true; document.head.append(s); }
-player.addEventListener('ended', () => { const f = onEnd; onEnd = null; lit(); f?.(); });
+player.addEventListener('ended', () => { clearInterval(cut); const f = onEnd; onEnd = null; lit(); f?.(); });
 const wordUrl = k => `https://audio.qurancdn.com/wbw/${k}.mp3`;
 const ayahUrl = (s, a) => `https://everyayah.com/data/${RECITERS[S.reciter][1]}/${String(s).padStart(3, '0')}${String(a).padStart(3, '0')}.mp3`;
 const EAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
 
 let actx = null;
 const ding = ok => { if (!S.fx) return; try { actx ||= new (window.AudioContext || window.webkitAudioContext)(); const t = actx.currentTime; (ok ? [[523, 0], [784, .09]] : [[220, 0]]).forEach(([f, d]) => { const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.09, t + d + .015); g.gain.exponentialRampToValueAtTime(.0001, t + d + .22); o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + .25); }); } catch { /* без звука тоже понятно */ } };
+
+// в исходном тексте сдвинутый танвин записан танвином с маленьким мимом; показываем его так, как в печатном мусхафе
+const dsp = h => h.replace(/\u064b(\u0651?)\u06ed/g, '\u08f0$1').replace(/\u064c(\u0651?)\u06ed/g, '\u08f1$1').replace(/\u064d(\u0651?)\u06e2/g, '\u08f2$1');
+
+const ara = t => t.replace(/[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\u200d]+(?: [\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff\u200d]+)*/g, x => `<bdi class="ia">${x}</bdi>`);
 
 /* ---------- буквы и слова ---------- */
 const LET = L.letters.map(([c, name, how]) => ({ c, name, how }));
@@ -50,7 +59,6 @@ const bare = t => t.replace(new RegExp(`[${MARK}\u0640]`, 'g'), '');
 const parts = t => t.match(new RegExp(`[\u0621-\u064a\u0671][${MARK}]*`, 'g')) || [];
 const has = (t, c) => bare(t).includes(c);
 const maybe = (t, c) => has(t, c) || [...(ALIKE[c] || '')].some(x => bare(t).includes(x));
-const WORDS = [...new Map([...Object.values(D.letters).flat(), ...Object.values(D.drills).flat()].map(w => [w.t, w])).values()];
 const AL = [...new Map(D.surahs.flatMap(s => s.ayahs.flat()).filter(w => /^ٱل/.test(w.t) && !/^ٱلل|^ٱلَّ/.test(w.t)).map(w => [w.t, w])).values()].map(w => ({ ...w, moon: /^ٱلْ/.test(w.t) }));
 const form = (c, p) => { const j = !L.nojoin.includes(c); return p === 0 ? c : p === 1 ? (j ? c + 'ـ' : c) : p === 2 ? (j ? `ـ${c}ـ` : `ـ${c}`) : `ـ${c}`; };
 // цвет внутри слова рвёт соединение букв в части браузеров, поэтому на стыках ставится невидимый соединитель
@@ -75,19 +83,24 @@ const pageAyahs = p => { let [s, a] = QURAN.pages[p - 1]; const end = QURAN.page
 const juzPages = () => QURAN.juz.map(([s, a], i) => { const f = pageOf(s, a), n = QURAN.juz[i + 1]; return [f, n ? pageOf(...n) - 1 : 604]; });
 
 /* ---------- уровни ---------- */
-const LEVELS = []; let at = 0;
+const LEVELS = []; let at = 0; const R = Object.fromEntries(L.reading.map(r => [r.id, r]));
+const pushR = (id, w) => LEVELS.push({ id, w, kind: 'reading', r: R[id], label: R[id].sign, title: R[id].name, cap: { r1: '«а»', r2: '«и»', r3: '«у»', r4: 'сукун' }[id] });
+LEVELS.push({ id: 's0', w: 1, kind: 'start', label: '←', title: 'Как устроено письмо', cap: 'начало' });
 L.groups.forEach((n, g) => {
-  for (let i = 0; i < n; i++, at++) LEVELS.push({ id: 'l' + at, w: 1, kind: 'letter', i: at, label: LET[at].c, title: 'Буква ' + LET[at].name });
-  LEVELS.push({ id: 'g' + g, w: 1, kind: 'gate', from: at - n, to: at, label: '★', title: 'Проверка: ' + LET.slice(at - n, at).map(l => l.name).join(', ') });
+  for (let i = 0; i < n; i++, at++) LEVELS.push({ id: 'l' + at, w: 1, kind: 'letter', i: at, label: LET[at].c, title: 'Буква ' + LET[at].name, cap: LET[at].name.split(' ')[0] });
+  LEVELS.push({ id: 'g' + g, w: 1, kind: 'gate', from: at - n, to: at, label: '★', title: 'Проверка: ' + LET.slice(at - n, at).map(l => l.name).join(', '), cap: 'проверка' });
+  if (g === 0) { ['r1', 'r2', 'r3'].forEach(r => pushR(r, 1)); LEVELS.push({ id: 'x1', w: 1, kind: 'gate', syl: 1, label: '★', title: 'Проверка слогов', cap: 'слоги' }); }
+  if (g === 3) pushR('r4', 1);
 });
-PAIRS.forEach(d => LEVELS.push({ id: d.id, w: 1, kind: 'pairs', d, label: d.set[0], title: d.name }));
+PAIRS.forEach(d => LEVELS.push({ id: d.id, w: 1, kind: 'pairs', d, label: d.set[0], title: d.name, cap: 'на слух' }));
 JOIN.forEach((j, i) => LEVELS.push({ id: j.id, w: 2, kind: 'join', j, label: ['د', 'بـ', 'ـبـ', 'ـثـ'][i], title: j.name }));
-const READS = { r4: ['v1', 'Читаем короткие слова'], r7: ['v2', 'Читаем слова подлиннее'], r9: ['v3', 'Читаем длинные слова'] };
-L.reading.forEach(r => { if (r.kind === 'tajwid') LEVELS.push({ id: 'x3', w: 3, kind: 'gate', mix: 1, label: '★', title: 'Проверка чтения слов' }); LEVELS.push({ id: r.id, w: r.kind === 'tajwid' ? 4 : 3, kind: 'reading', r, label: r.sign, title: r.name }); const v = READS[r.id]; if (v) LEVELS.push({ id: v[0], w: 3, kind: 'words', words: v[0], label: { v1: 'قُلْ', v2: 'رَبِّ', v3: 'ٱلْـ' }[v[0]], title: v[1] }); });
+const pushW = (v, label, title) => LEVELS.push({ id: v, w: 3, kind: 'words', words: v, label, title });
+pushW('v1', 'قُلْ', 'Читаем короткие слова'); ['r5', 'r6', 'r7'].forEach(r => pushR(r, 3)); pushW('v2', 'رَبِّ', 'Читаем слова подлиннее'); ['r8', 'r9'].forEach(r => pushR(r, 3)); pushW('v3', 'ٱلْـ', 'Читаем длинные слова');
+LEVELS.push({ id: 'x3', w: 3, kind: 'gate', mix: 1, label: '★', title: 'Проверка чтения слов' }); pushR('r10', 4);
 [...TAJWID.slice(0, -1), SILENT, SPECIAL, TAJWID.at(-1)].forEach(r => LEVELS.push({ id: r.id, w: 4, kind: r.exam ? 'gate' : 'rule', rule: r, label: r.sign, title: r.name }));
 LEVELS.push({ id: 'p0', w: 5, kind: 'before', label: '۩', title: BEFORE.name });
 COURSE.ladder.forEach((p, i) => LEVELS.push({ id: 'p' + (i + 1), w: 5, kind: 'ladder', p, label: String(i + 1), title: 'Аяты: ' + (p.lo === p.hi ? p.lo : (p.lo === 33 ? 39 : p.lo) + '–' + (p.lo === 33 ? '50' : p.hi)) + ' ' + plural(p.lo === 33 ? 50 : p.hi, 'слово', 'слова', 'слов') }));
-const done = id => !!(S.stars[id] || S.steps[id]);
+const done = id => !!(S.stars[id] || S.steps[id] || (id === 's0' && S.stars.l0));
 const open = i => S.all || i === 0 || done(LEVELS[i - 1].id) || done(LEVELS[i].id);
 const next = () => LEVELS.findIndex(l => !done(l.id));
 const known = () => { const n = LEVELS.filter(l => l.kind === 'letter' && done(l.id)).length; return LET.slice(0, Math.max(n, 1)); };
@@ -98,138 +111,176 @@ const stageStat = n => n < 6 ? (ls => [ls.filter(l => done(l.id)).length, ls.len
 // куда вести дальше
 const goal = () => { const i = next(); if (i >= 0) return { st: LEVELS[i].w, hash: LEVELS[i].id, title: LEVELS[i].title }; const s = SHORT.find(x => !S.read[x]); if (s) return { st: 6, hash: 's' + s, title: 'Сура ' + SURAHS[s - 1][0] }; return { st: 7, hash: 'q' + S.bm, title: 'Страница ' + S.bm }; };
 
-/* ---------- задания ---------- */
+/* ---------- что уже пройдено ---------- */
+const GIVES = { ...Object.fromEntries(ORDER), t2: ['open'], t3: ['iq'], t7: ['pause'], t10: ['sil'], t11: ['rare'] };
+const LEX = COURSE.lex.map(([t, s, a, i]) => ({ t, k: `${String(s).padStart(3, '0')}_${String(a).padStart(3, '0')}_${String(i + 1).padStart(3, '0')}`, n: NEEDS(t), len: parts(t).length }));
+const ctxCache = {};
+const makeCtx = has => { const key = [...has].sort().join(); return ctxCache[key] ||= { has, letters: LET.filter(l => has.has(l.c)), lex: LEX.filter(w => w.n.every(x => has.has(x))), v: V.filter(([, , id]) => has.has(id)) }; };
+const ctxAt = l => { const has = new Set(); for (const x of LEVELS) { (GIVES[x.id] || []).forEach(g => has.add(g)); if (x.id === l.id) break; } return makeCtx(has); };
+const ctxDone = () => { const has = new Set(); LEVELS.forEach(x => done(x.id) && (GIVES[x.id] || []).forEach(g => has.add(g))); return makeCtx(has); };
+let C = null; // пройденное для урока, который сейчас собирается
+// знаки, которые объясняются только в таджвиде
+const RARE = [['open', /[\u08f0-\u08f2]/], ['iq', /[\u06e2\u06ed]/], ['pause', /[\u06d6-\u06dc\u06de\u06e9]/], ['sil', /[\u06df\u06e0]/], ['rare', /[\u06ea-\u06ec]/]];
+const plainFor = t => { const x = dsp(t); return RARE.every(([f, re]) => C.has.has(f) || !re.test(x)); };
+
+/* ---------- задания: h — вид, по нему берутся пояснение и навык ---------- */
+const V = [['\u064e', 'а', 'a', 'фатха', 0], ['\u0650', 'и', 'i', 'касра', 1], ['\u064f', 'у', 'u', 'дамма', 3]];
+const sylT = (c, v) => c === 'ا' ? { a: 'أَ', i: 'إِ', u: 'أُ' }[v[2]] : c + v[0];
+const sylU = (c, v) => ({ u: vowUrl(c), at: VOICE.seg[c][v[4]] });
+const triple = c => ({ u: vowUrl(c), at: VOICE.seg[c][4] });
 const others = (right, pool, n = 3) => mix(pool.filter(x => x !== right)).slice(0, n);
-const near = (l, pool) => { const p = pool.length >= 4 ? pool : LET.slice(0, Math.max(4, pool.length)); return mix([l, ...others(l, p)]); };
-const T = {
-  hearName: (l, pool) => { const like = LETTER_MORE[l.c].alike, p = pool.length >= 4 ? pool : LET.slice(0, 4), first = mix(p.filter(x => like.includes(x.c))), rest = mix(p.filter(x => x !== l && !like.includes(x.c))); return { l: l.c, q: 'Какую букву назвал чтец?', url: nameUrl(l.c), ar: true, opts: mix([l, ...first, ...rest].slice(0, 4)).map(x => ({ t: x.c, ok: x === l })), tell: `Это «${l.name}» ${l.c}` }; },
-  pickLetter: (l, pool) => ({ l: l.c, q: `Где буква «${l.name}»?`, ar: true, opts: near(l, pool).map(x => ({ t: x.c, ok: x === l })), tell: `«${l.name}» — это ${l.c}` }),
-  pickName: (l, pool, p = rnd(4)) => ({ l: l.c, q: 'Как называется эта буква?', big: form(l.c, p), opts: near(l, pool).map(x => ({ t: x.name, ok: x === l })), tell: `Это «${l.name}»` }),
-  inWord: l => { const r = one(D.letters[l.c]); return { l: l.c, q: `В каком слове есть «${l.name}»?`, big: l.c, ar: true, sayRight: r.k, opts: mix([{ t: r.t, ok: true }, ...mix(WORDS.filter(w => !maybe(w.t, l.c) && bare(w.t).length < 6)).slice(0, 3).map(w => ({ t: w.t }))]), tell: `«${l.name}» есть в слове ${r.t}` }; },
-  hear: l => { const r = one(D.letters[l.c]); return { l: l.c, q: 'Послушайте и выберите слово', hint: `В нём есть «${l.name}» ${l.c}`, audio: r.k, ar: true, opts: mix([{ t: r.t, ok: true }, ...mix(WORDS.filter(w => !maybe(w.t, l.c) && bare(w.t).length < 6)).slice(0, 3).map(w => ({ t: w.t }))]), tell: `Прозвучало ${r.t}` }; },
-  hearWord: (w, pool) => ({ q: 'Послушайте и выберите слово', audio: w.k, ar: true, opts: mix([{ t: w.t, ok: true }, ...mix(pool.filter(x => bare(x.t) !== bare(w.t))).slice(0, 3).map(x => ({ t: x.t }))]), tell: `Прозвучало ${w.t}` }),
-  build: (w, model, l) => ({ l, q: model ? 'Соберите слово по образцу' : 'Послушайте и соберите слово', hint: 'Читаем справа налево', audio: w.k, model: model && w.t, build: w.t, tell: `Слово: ${w.t}` }),
-  pairs: ls => ({ q: 'Соедините буквы с названиями', pairs: ls.map(l => [l.c, l.name]), tell: '' }),
-  ask: (q, big, opts, tell, audio, ar) => ({ q, big, opts: mix(opts), tell, sayRight: audio, ar })
-};
-const DOTS = { 'ب': 'Одна снизу', 'ت': 'Две сверху', 'ث': 'Три сверху', 'ن': 'Одна сверху', 'ي': 'Две снизу', 'خ': 'Одна сверху', 'ذ': 'Одна сверху', 'ز': 'Одна сверху', 'ض': 'Одна сверху', 'ظ': 'Одна сверху', 'غ': 'Одна сверху', 'ف': 'Одна сверху', 'ق': 'Две сверху', 'ش': 'Три сверху', 'ح': 'Без точек', 'د': 'Без точек', 'ر': 'Без точек', 'س': 'Без точек', 'ص': 'Без точек', 'ط': 'Без точек', 'ع': 'Без точек' };
-const HAR = { '\u064e': ['фатха', 'а'], '\u0650': ['касра', 'и'], '\u064f': ['дамма', 'у'] };
-const TWIN = 'أإؤئءاىٱ'; // один и тот же звук, разное написание
-Object.assign(T, {
-  same: (l, pool) => { const p = pool.filter(x => x !== l), like = p.filter(x => LETTER_MORE[l.c].alike.includes(x.c)), yes = !p.length || Math.random() < .5, x = yes ? l : one(like.length ? like : p); return { l: l.c, q: 'Чтец назвал эту букву?', big: x.c, url: nameUrl(l.c), keep: true, opts: [{ t: 'Да', ok: yes }, { t: 'Нет', ok: !yes }], tell: `Прозвучала «${l.name}» ${l.c}` }; },
-  dots: l => { const r = DOTS[l.c]; return { l: l.c, q: `Какие точки у буквы «${l.name}»?`, opts: mix([r, ...mix(['Без точек', 'Одна сверху', 'Одна снизу', 'Две сверху', 'Две снизу', 'Три сверху'].filter(x => x !== r)).slice(0, 3)]).map(t => ({ t, ok: t === r })), tell: `${l.c}: ${r.toLowerCase()}` }; },
-  odd: (l, pool) => { const b = one(pool.filter(x => x !== l)), f = [0, 1, 2, 3]; return { l: l.c, q: 'Какая буква здесь лишняя?', hint: 'Остальные три — одна и та же буква в разных местах слова', ar: true, opts: mix([{ t: form(b.c, rnd(4)), ok: true }, ...mix(f).slice(0, 3).map(p => ({ t: form(l.c, p) }))]), tell: `Лишняя «${b.name}», остальные «${l.name}»` }; },
-  grid: (l, pool) => { const p = pool.filter(x => x !== l), like = p.filter(x => LETTER_MORE[l.c].alike.includes(x.c)), src = like.length > 1 ? [...like, ...like, ...p] : p; return { l: l.c, kind: 'grid', q: `Найдите все «${l.name}»`, hint: 'Их четыре, в разных видах', cells: mix([...[0, 1, 2, 3].map(k => ({ t: form(l.c, k), ok: true })), ...Array.from({ length: 8 }, () => ({ t: form(one(src).c, rnd(4)) }))]), tell: `Это «${l.name}» ${l.c}` }; },
-  trace: l => ({ l: l.c, kind: 'trace', q: `Обведите букву «${l.name}»`, hint: 'Ведите пальцем справа налево, точки ставьте в конце', c: l.c, url0: nameUrl(l.c), tell: `Это «${l.name}»` }),
-  order: ls => ({ kind: 'order', q: 'Нажимайте буквы по порядку алфавита', items: ls.map(l => l.c), names: ls.map(l => l.name), tell: ls.map(l => l.name).join(', ') }),
-  flip: ls => ({ kind: 'flip', q: 'Найдите пары', hint: 'Откройте две карточки: букву и её название', cards: mix(ls.flatMap(l => [{ k: l.c, t: l.c, ar: true }, { k: l.c, t: l.name }])), tell: 'Все пары найдены' }),
-  match: ws => ({ kind: 'match', q: 'Соедините звук и слово', ws, tell: 'Все слова на местах' }),
-  read: w => ({ kind: 'read', q: 'Прочитайте вслух', w, tell: '' }),
-  miss: w => { const p = parts(w.t), i = rnd(p.length), c = p[i], o = mix([...new Set(WORDS.flatMap(x => parts(x.t)))].filter(x => x !== c && x[0] !== c[0] && x.slice(1) === c.slice(1) && !(TWIN.includes(x[0]) && TWIN.includes(c[0])))).slice(0, 3); return { q: 'Какой буквы не хватает?', audio: w.k || null, url: w.u, html: `<div class="boxes ar">${p.map((x, k) => `<span${k === i ? ' class="gap"' : ''}>${k === i ? '' : x}</span>`).join('')}</div>`, ar: true, opts: mix([{ t: c, ok: true }, ...o.map(t => ({ t }))]), tell: `Слово: ${w.t}`, few: o.length < 2 }; },
-  haraka: w => { const p = parts(w.t), at = p.map((x, i) => i < p.length - 1 && x.length === 2 && HAR[x[1]] ? i : -1).filter(i => i >= 0); if (!at.length) return null; const i = one(at), h = p[i][1]; return { q: 'Какая огласовка у красной буквы?', audio: w.k || null, url: w.u, html: `<div class="glyph ar" style="font-size:72px">${p.map((x, k) => { const q = k === i ? x[0] : x, a = k && JOINS(p[k - 1][0]), b = k < p.length - 1 && JOINS(q[0]); return k === i ? `<mark>${a ? ZW : ''}${q}${b ? ZW : ''}</mark>` : `${k - 1 === i && a ? ZW : ''}${q}${k + 1 === i && b ? ZW : ''}`; }).join('')}</div>`, keep: true, opts: Object.entries(HAR).map(([m, [n, v]]) => ({ t: `${n}, «${v}»`, ok: m === h })), tell: `Слово: ${w.t}` }; }
-});
-const buildable = w => { const n = parts(w.t).length; return n >= 2 && n <= 5; };
+// сначала похожие из пройденных, потом остальные пройденные
+const near = (l, pool, n = 3) => { const p = pool.filter(x => x !== l), like = mix(p.filter(x => LETTER_MORE[l.c].alike.includes(x.c))), rest = mix(p.filter(x => !like.includes(x))); return mix([l, ...[...like.slice(0, 2), ...rest, ...like.slice(2)].slice(0, n)]); };
 const joiner = l => !L.nojoin.includes(l.c);
+const SHAPES = ['●', '■', '▲', '◆'];
+const HAR = Object.fromEntries(V.map(v => [v[0], v]));
+const TWIN = 'أإؤئءاىٱ';
+const T = {
+  /* буквы */
+  hearName: (l, pool) => pool.length < 2 ? null : { h: 'hear', l: l.c, q: 'Какую букву назвал чтец?', url: nameUrl(l.c), ar: true, opts: near(l, pool).map(x => ({ t: x.c, c: x.c, ok: x === l })), tell: `Это «${l.name}»` },
+  pickLetter: (l, pool) => pool.length < 2 ? null : { h: 'pick', l: l.c, q: `Где буква «${l.name}»?`, ar: true, opts: near(l, pool).map(x => ({ t: x.c, c: x.c, ok: x === l })), tell: `Это «${l.name}»` },
+  pickName: (l, pool, p = rnd(4)) => pool.length < 2 ? null : { h: 'pick', l: l.c, q: 'Как называется эта буква?', big: form(l.c, p), opts: near(l, pool).map(x => ({ t: x.name, c: x.c, ok: x === l })), tell: `Это «${l.name}»` },
+  look: (l, pool) => pool.length < 2 ? null : { h: 'pick', l: l.c, q: 'Какая буква так выглядит?', hint: LOOK[l.c][0].toUpperCase() + LOOK[l.c].slice(1), ar: true, opts: near(l, pool).map(x => ({ t: x.c, c: x.c, ok: x === l })), tell: `Это «${l.name}»` },
+  same: (l, pool) => { const p = pool.filter(x => x !== l); if (!p.length) return null; const yes = Math.random() < .5, x = yes ? l : near(l, pool, 1).find(y => y !== l); return { h: 'same', l: l.c, q: 'Чтец назвал эту букву?', big: x.c, url: nameUrl(l.c), keep: true, opts: [{ t: 'Да', ok: yes }, { t: 'Нет', ok: !yes }], tell: `Прозвучала «${l.name}» ${l.c}` }; },
+  which: (l, pool) => pool.length < 2 ? null : { h: 'which', kind: 'which', l: l.c, q: 'Какой голос называет эту букву?', big: l.c, items: near(l, pool, 2).map(x => ({ url: nameUrl(x.c), ok: x === l })), tell: `Это «${l.name}»` },
+  odd: (l, pool) => { const a = joiner(l) ? l : one(pool.filter(joiner)), b = joiner(l) ? one(pool.filter(x => x !== l)) : l; if (!a || !b || a === b) return null; return { h: 'pick', l: b.c, q: 'Какая буква здесь лишняя?', hint: 'Остальные три — одна и та же буква в разных местах слова', ar: true, opts: mix([{ t: form(b.c, rnd(4)), c: b.c, ok: true }, ...mix([0, 1, 2, 3]).slice(0, 3).map(p => ({ t: form(a.c, p), c: a.c }))]), tell: `Лишняя «${b.name}», остальные «${a.name}»` }; },
+  grid: (l, pool) => { const p = near(l, pool, 5).filter(x => x !== l); return { h: 'grid', kind: 'grid', l: l.c, q: `Найдите все «${l.name}»`, hint: 'Их четыре', cells: mix([...[0, 1, 2, 3].map(k => ({ t: form(l.c, k), ok: true })), ...Array.from({ length: 8 }, (_, i) => ({ t: p.length ? form(p[i % p.length].c, rnd(4)) : SHAPES[i % 4] }))]), tell: `Это «${l.name}»` }; },
+  sort: (l, pool) => { const b = near(l, pool, 1).find(x => x !== l); if (!b) return null; return { h: 'sort', kind: 'sort', l: l.c, q: 'Разложите буквы по корзинам', bins: mix([l, b]).map(x => [x.c, x.name]), items: mix([0, 1, 2, 3, 4, 5].map(i => { const x = i % 2 ? l : b; return { t: form(x.c, rnd(4)), c: x.c }; })), tell: `«${l.name}»: ${LOOK[l.c]}` }; },
+  flash: (l, pool) => pool.length < 2 ? null : { h: 'flash', kind: 'flash', l: l.c, q: 'Запомните букву', show: form(l.c, rnd(4)), opts: near(l, pool).map(x => ({ t: x.c, c: x.c, ok: x === l })), tell: `Это была «${l.name}»` },
+  pos: l => { const two = !joiner(l), p = two ? one([0, 3]) : rnd(4), n = two ? { 0: 'Отдельно', 3: 'После другой буквы' } : ['Отдельно', 'В начале слова', 'В середине слова', 'В конце слова']; return { h: 'pick', l: l.c, q: `Где стоит «${l.name}»?`, big: form(l.c, p), keep: true, opts: Object.entries(n).map(([k, t]) => ({ t, ok: +k === p })), tell: (two ? n[p] : n[p]) + '' }; },
+  trace: l => ({ h: 'trace', kind: 'trace', l: l.c, q: `Обведите букву «${l.name}»`, c: l.c, url0: nameUrl(l.c), tell: `Это «${l.name}»` }),
+  sayL: l => ({ h: 'self', kind: 'read', l: l.c, q: 'Назовите эту букву вслух', w: { t: l.c, u: nameUrl(l.c) }, tell: '' }),
+  row: pool => pool.length < 3 ? null : { h: 'row', kind: 'row', q: 'Назовите буквы вслух, справа налево', items: mix(pool).slice(0, 5).map(x => ({ t: form(x.c, rnd(4)), n: x.name, u: nameUrl(x.c) })), tell: '' },
+  next: pool => { const i = rnd(LET.length - 3); const s = LET.slice(i, i + 4); if (!s.every(x => pool.includes(x))) { const j = rnd(Math.max(1, pool.length - 3)), q = pool.slice(j, j + 4); if (q.length < 4 || LET.indexOf(q[3]) - LET.indexOf(q[0]) !== 3) return null; s.splice(0, 4, ...q); } return { h: 'pick', l: s[3].c, q: 'Какая буква следующая в алфавите?', html: `<div class="boxes ar">${s.slice(0, 3).map(x => `<span>${x.c}</span>`).join('')}<span class="gap"></span></div>`, ar: true, opts: mix([s[3], ...others(s[3], pool.filter(x => !s.includes(x)).concat(s.slice(0, 2)))]).map(x => ({ t: x.c, c: x.c, ok: x === s[3] })), tell: `Дальше идёт «${s[3].name}»` }; },
+  pairs: ls => ls.length < 3 ? null : { h: 'pairs', q: 'Соедините буквы с названиями', pairs: ls.map(l => [l.c, l.name]), tell: 'Все пары верны' },
+  flip: ls => ls.length < 3 ? null : { h: 'flip', kind: 'flip', q: 'Найдите пары', cards: mix(ls.flatMap(l => [{ k: l.c, t: l.c, ar: true }, { k: l.c, t: l.name }])), tell: 'Все пары найдены' },
+  order: ls => ls.length < 3 ? null : { h: 'order', kind: 'order', q: 'Нажимайте буквы по порядку алфавита', items: ls.map(l => l.c), tell: ls.map(l => l.name).join(', ') },
+  /* слоги: голос кари вырезан по фразам, поэтому звучат только пройденные огласовки */
+  sylHear: (l, pool, v = one(C.v)) => { const o = [...C.v.filter(x => x !== v).map(x => sylT(l.c, x)), ...near(l, pool).filter(x => x !== l).map(x => sylT(x.c, v))]; if (!o.length) return null; return { h: 'hear', l: l.c, v: 1, q: 'Какой слог прочитал чтец?', url: sylU(l.c, v), ar: true, opts: mix([{ t: sylT(l.c, v), ok: true }, ...mix(o).slice(0, 3).map(t => ({ t }))]), tell: `«${l.name}» и ${v[3]}: ${sylT(l.c, v)}` }; },
+  sylWhich: (l, pool, v = one(C.v)) => { const o = [...C.v.filter(x => x !== v).map(x => sylU(l.c, x)), ...near(l, pool).filter(x => x !== l).map(x => sylU(x.c, v))]; if (o.length < 2) return null; return { h: 'which', kind: 'which', l: l.c, v: 1, q: 'Какой голос читает этот слог?', big: sylT(l.c, v), items: mix([{ url: sylU(l.c, v), ok: true }, ...mix(o).slice(0, 2).map(url => ({ url }))]), tell: `«${l.name}» и ${v[3]}` }; },
+  sylMix: (l, pool, v = one(C.v)) => C.v.length < 2 || pool.length < 2 || l.c === 'ا' ? null : { h: 'mix', kind: 'mix', l: l.c, v: 1, q: `Составьте слог: «${l.name}» и ${v[3]}`, ls: near(l, pool.filter(x => x.c !== 'ا')).map(x => x.c), vs: C.v.map(x => [x[0], x[3]]), right: [l.c, v[0]], url0: sylU(l.c, v), tell: `«${l.name}» и ${v[3]}: ${sylT(l.c, v)}` },
+  sylVow: (l, _, v = one(C.v)) => C.v.length < 2 ? null : { h: 'pick', l: l.c, v: 1, q: 'Какая огласовка у этой буквы?', big: sylT(l.c, v), keep: true, opts: C.v.map(x => ({ t: `${x[3]}, «${x[1]}»`, ok: x === v })), tell: `Это ${v[3]}`, say: sylU(l.c, v) },
+  sylSay: l => ({ h: 'self', kind: 'read', l: l.c, v: 1, q: C.v.length > 1 ? 'Прочитайте слоги вслух' : 'Прочитайте слог вслух', w: { t: C.v.map(v => sylT(l.c, v)).join(' '), u: C.v.length > 2 ? triple(l.c) : sylU(l.c, C.v.at(-1)), small: C.v.length > 1 }, tell: '' }),
+  sylRow: pool => { const p = mix(pool).slice(0, 5).map(x => [x, one(C.v)]); return p.length < 3 ? null : { h: 'row', kind: 'row', v: 1, q: 'Прочитайте слоги вслух, справа налево', items: p.map(([x, v]) => ({ t: sylT(x.c, v), n: `${x.name}, «${v[1]}»`, u: sylU(x.c, v) })), tell: '' }; },
+  sylFlash: (l, pool, v = one(C.v)) => { const o = [...C.v.filter(x => x !== v).map(x => sylT(l.c, x)), ...near(l, pool).filter(x => x !== l).map(x => sylT(x.c, v))]; return o.length ? { h: 'flash', kind: 'flash', l: l.c, v: 1, q: 'Запомните слог', show: sylT(l.c, v), opts: mix([{ t: sylT(l.c, v), ok: true }, ...mix(o).slice(0, 3).map(t => ({ t }))]), tell: `Это был слог ${sylT(l.c, v)}` } : null; },
+  /* слова */
+  wHear: (w, pool) => { const o = mix(pool.filter(x => bare(x.t) !== bare(w.t))).slice(0, 3); return o.length < 2 ? null : { h: 'hear', w1: 1, q: 'Послушайте и выберите слово', audio: w.k, ar: true, opts: mix([{ t: w.t, ok: true }, ...o.map(x => ({ t: x.t }))]), tell: `Прозвучало ${w.t}` }; },
+  wRead: w => ({ h: 'self', kind: 'read', w1: 1, q: 'Прочитайте слово вслух', w: { t: w.t, u: wordUrl(w.k) }, tell: '' }),
+  wMatch: ws => ws.length < 3 ? null : { h: 'match', kind: 'match', w1: 1, q: 'Соедините звук и слово', ws, tell: 'Все слова на местах' },
+  wBuild: (w, model) => { const p = parts(w.t); if (p.length < 2 || p.length > 6) return null; const e = mix([...new Set(C.lex.flatMap(x => parts(x.t)))].filter(x => !p.includes(x))).slice(0, p.length > 3 ? 1 : 2); return { h: 'build', w1: 1, q: model ? 'Соберите слово по образцу' : 'Послушайте и соберите слово', audio: w.k, model: model && w.t, build: w.t, extra: e, tell: `Слово: ${w.t}` }; },
+  wMiss: w => { const p = parts(w.t), i = rnd(p.length), c = p[i], o = mix([...new Set(C.lex.flatMap(x => parts(x.t)))].filter(x => x !== c && x[0] !== c[0] && x.slice(1) === c.slice(1) && !(TWIN.includes(x[0]) && TWIN.includes(c[0])))).slice(0, 3); return p.length < 2 || p.length > 6 || o.length < 2 ? null : { h: 'miss', w1: 1, q: 'Какой буквы не хватает?', audio: w.k, html: `<div class="boxes ar">${p.map((x, k) => `<span${k === i ? ' class="gap"' : ''}>${k === i ? '' : x}</span>`).join('')}</div>`, ar: true, opts: mix([{ t: c, ok: true }, ...o.map(t => ({ t }))]), tell: `Слово: ${w.t}` }; },
+  wHar: w => { const p = parts(w.t), at = p.map((x, i) => i < p.length - 1 && x.length === 2 && HAR[x[1]] ? i : -1).filter(i => i >= 0); if (!at.length || C.v.length < 2) return null; const i = one(at), h = p[i][1]; return { h: 'haraka', w1: 1, v: 1, q: 'Какая огласовка у красной буквы?', audio: w.k, html: `<div class="glyph ar" style="font-size:72px">${p.map((x, k) => { const q = k === i ? x[0] : x, a = k && JOINS(p[k - 1][0]), b = k < p.length - 1 && JOINS(q[0]); return k === i ? `<mark>${a ? ZW : ''}${q}${b ? ZW : ''}</mark>` : `${k - 1 === i && a ? ZW : ''}${q}${k + 1 === i && b ? ZW : ''}`; }).join('')}</div>`, keep: true, opts: C.v.map(v => ({ t: `${v[3]}, «${v[1]}»`, ok: v[0] === h })), tell: `Слово: ${w.t}` }; },
+  wRow: ws => ws.length < 3 ? null : { h: 'row', kind: 'row', w1: 1, q: 'Прочитайте слова вслух, справа налево', items: ws.slice(0, 4).map(w => ({ t: w.t, n: '', u: wordUrl(w.k) })), tell: '' },
+  ask: (q, big, opts, tell, audio, ar) => ({ h: 'pick', q, big, opts: mix(opts), tell, sayRight: audio, ar })
+};
+const buildable = w => { const n = parts(w.t).length; return n >= 2 && n <= 5; };
+// сборщик урока: чаще берёт виды, которые давно не встречались, и не ставит одинаковые подряд
+const compose = (must, cands, n) => {
+  const out = must.filter(Boolean), cnt = {}, u = S.use; out.forEach(t => { cnt[t.h] = (cnt[t.h] || 0) + 1; });
+  for (let g = 0; out.length < n && g < 80; g++) {
+    const list = cands.map(f => { const t = f(); return t && [t, f, (u[t.h] || 0) * .5 + (cnt[t.h] || 0) * 5 + Math.random() * 3]; }).filter(Boolean).sort((a, b) => a[2] - b[2]); if (!list.length) break;
+    const [t, f] = list.find(([x]) => x.h !== out.at(-1)?.h && !out.some(y => y.q === x.q && y.big === x.big && y.l === x.l && !x.w1)) || list.find(([x]) => x.h !== out.at(-1)?.h) || list[0]; t.re = f; out.push(t); cnt[t.h] = (cnt[t.h] || 0) + 1;
+  }
+  for (const h in cnt) u[h] = (u[h] || 0) + cnt[h]; if (Math.max(0, ...Object.values(u)) > 60) for (const h in u) u[h] = Math.round(u[h] / 2);
+  return out;
+};
+const letterC = (l, pool) => [() => T.hearName(l, pool), () => T.pickLetter(l, pool), () => T.pickName(l, pool), () => T.look(l, pool), () => T.same(l, pool), () => T.which(l, pool), () => T.odd(l, pool), () => T.grid(l, pool), () => T.sort(l, pool), () => T.flash(l, pool), () => T.pos(l), () => T.trace(l)];
+const sylC = (l, pool) => C.v.length ? [() => T.sylHear(l, pool), () => T.sylWhich(l, pool), () => T.sylMix(l, pool), () => T.sylVow(l), () => T.sylSay(l), () => T.sylFlash(l, pool), () => T.sylRow(mix(pool).concat(l))] : [];
+const wordC = ws => ws.length ? [() => T.wHear(one(ws), C.lex), () => T.wRead(one(ws)), () => T.wBuild(one(ws), C.lex.length < 40), () => T.wMiss(one(ws)), () => T.wHar(one(ws)), () => T.wMatch(mix(ws.length > 5 ? ws : C.lex).slice(0, 3)), () => T.wRow(mix(ws.length > 5 ? ws : C.lex).slice(0, 4))] : [];
+const withLetter = c => C.lex.filter(w => w.n.includes(c));
 const letterTasks = i => {
-  const l = LET[i], pool = LET.slice(0, i + 1), wide = i > 2 ? pool : LET.slice(0, 4), old = LET.slice(0, i), b = D.letters[l.c].filter(buildable);
-  const t = [T.hearName(l, pool), T.trace(l), T.same(l, wide), T.pickName(l, pool, 2), i > 0 ? T.hearName(one(old), pool) : T.pickLetter(l, pool), T.grid(l, wide)];
-  const extra = [T.inWord(l), T.pickLetter(l, pool), T.pickName(l, pool, joiner(l) ? 1 : 3)]; if (DOTS[l.c]) extra.push(T.dots(l)); if (joiner(l)) extra.push(T.odd(l, wide)); if (i > 1 && b.length) extra.push(T.build(one(b), true, l.c));
-  t.push(...mix(extra).slice(0, 3), T.hear(l));
-  if (i > 2) t.push(i % 2 ? T.pairs(mix(LET.slice(i - 3, i + 1))) : T.flip(mix(LET.slice(i - 3, i + 1))));
-  return t;
+  const l = LET[i], pool = C.letters, old = pool.filter(x => x !== l), last = mix(pool.slice(-6)).slice(0, 4);
+  if (!old.length) return [T.sayL(l), T.grid(l, pool), T.trace(l), T.pos(l), { ...T.trace(l), q: `Обведите «${l.name}» ещё раз` }];
+  const ws = withLetter(l.c), o = one(old);
+  return compose([T.hearName(l, pool), T.trace(l)], [...letterC(l, pool).slice(0, -1), ...sylC(l, pool), ...wordC(ws), () => T.hearName(o, pool), () => T.pickName(one(old), pool), () => T.flip(last), () => T.pairs(last), () => T.row(pool), ...(C.v.length ? [() => T.sylHear(one(old), pool)] : [])], pool.length < 3 ? 9 : 12);
 };
 const reviewTasks = (set, pool, n = 8) => {
-  const q = [], make = [T.hearName, T.pickName, T.grid, T.hear, T.same, T.inWord, (l, p) => DOTS[l.c] ? T.dots(l) : T.pickLetter(l, p), (l, p) => joiner(l) && p.length > 1 ? T.odd(l, p) : T.pickName(l, p)], o = rnd(2) * 4; let bag = [];
-  const big = pool.length >= 4 ? pool : LET.slice(0, 4);
-  for (let i = 0; i < n; i++) { if (!bag.length) bag = mix(set); const l = bag.pop(); q.push(make[(i + o) % make.length](l, big)); }
-  if (pool.length > 3) { const p = [...new Set([...mix(set), ...mix(pool)])].slice(0, 4), s = [...p].sort((a, b) => LET.indexOf(a) - LET.indexOf(b)); q.splice(n >> 1, 0, T.pairs(p)); q.splice(2, 0, T.flip(mix(p))); q.push(T.order(s)); }
-  const b = mix(set.flatMap(l => D.letters[l.c]).filter(buildable)); if (b.length) q.push(T.build(b[0], true));
-  return q;
+  let bag = []; const nx = () => { if (!bag.length) bag = mix(set); return bag.pop(); }, four = () => [...new Set([...mix(set), ...mix(pool)])].slice(0, 4), srt = a => [...a].sort((x, y) => LET.indexOf(x) - LET.indexOf(y)), ws = set.flatMap(l => withLetter(l.c));
+  const from = f => () => f(nx());
+  return compose([], [from(l => T.hearName(l, pool)), from(l => T.pickName(l, pool)), from(l => T.look(l, pool)), from(l => T.grid(l, pool)), from(l => T.same(l, pool)), from(l => T.sort(l, pool)), from(l => T.which(l, pool)), from(l => T.flash(l, pool)), from(l => T.odd(l, pool)), () => T.row(pool), () => T.flip(four()), () => T.pairs(four()), () => T.order(srt(four())), () => T.next(pool), ...(C.v.length ? [from(l => T.sylHear(l, pool)), from(l => T.sylMix(l, pool)), from(l => T.sylSay(l)), () => T.sylRow(pool)] : []), ...wordC(ws)], n);
 };
-const V = [['\u064e', 'а'], ['\u0650', 'и'], ['\u064f', 'у']], cons = () => one(Object.entries(L.syl));
+const cons = () => one(Object.entries(L.syl).filter(([c]) => C.has.has(c)));
 const syl = kind => {
   const [c, r] = cons(), v = { fatha: 0, kasra: 1, damma: 2 }[kind], k = v ?? rnd(3);
   const long = ['ا', 'ي', 'و'], tan = [['\u064bا', 'ан'], ['\u064d', 'ин'], ['\u064c', 'ун']], head = ['أَ', 'إِ', 'أُ'];
-  // варианты ответа: пары «арабская запись — чтение»
+  if (v != null) { const cs = [...Object.entries(L.syl).filter(([x]) => C.has.has(x)), ['ا', '']], [c1, r1] = one(cs), T1 = V[v], right = [sylT(c1, T1), r1 + T1[1]], rest = [...C.v.filter(x => x !== T1).map(x => [sylT(c1, x), r1 + x[1]]), ...mix(cs.filter(x => x[0] !== c1)).map(([x, y]) => [sylT(x, T1), y + T1[1]])]; return { right, all: [right, ...mix(rest).slice(0, 3)] }; }
   const make = {
     long: () => V.flatMap(([m, s], i) => [[c + m + long[i], r + s + s], [c + m, r + s]]),
     tanwin: () => V.flatMap(([m, s], i) => [[c + tan[i][0], r + tan[i][1]], [c + m, r + s]]),
     sukun: () => V.flatMap(([m, s], i) => [[head[i] + c + '\u0652', s + r], [c + m, r + s]]),
     shadda: () => V.flatMap(([m, s]) => [['أَ' + c + '\u0651' + m, 'а' + (r === 'дж' ? 'ддж' : r + r) + s], ['أَ' + c + m, 'а' + r + s]])
-  }[kind] || (() => V.map(([m, s]) => [c + m, r + s]));
-  const all = make(), right = v == null ? all[k * 2] : all[k], rest = mix(all.filter(x => x !== right)).slice(0, 3);
-  if (v != null) { const [c2, r2] = one(Object.entries(L.syl).filter(x => x[0] !== c)); rest.push([c2 + V[k][0], r2 + V[k][1]]); }
-  return { right, all: [right, ...rest].slice(0, 4) };
+  }[kind];
+  const all = make(), right = all[k * 2]; return { right, all: [right, ...mix(all.filter(x => x !== right)).slice(0, 3)] };
 };
-const readSyl = kind => { const { right, all } = syl(kind); return T.ask('Как это читается?', right[0], all.map(x => ({ t: x[1], ok: x === right })), `${right[0]} читается «${right[1]}»`); };
-const findSyl = kind => { const { right, all } = syl(kind); return T.ask(`Где написано «${right[1]}»?`, '', all.map(x => ({ t: x[0], ok: x === right })), `«${right[1]}» пишется ${right[0]}`, null, true); };
-const alTask = () => { const w = one(AL); return T.ask('Слышен ли здесь лям в артикле?', w.t, [{ t: 'Да, читается', ok: w.moon }, { t: 'Нет, не читается', ok: !w.moon }], w.moon ? 'На ляме сукун, он читается' : 'После ляма шадда, он не читается', w.k); };
+const readSyl = kind => { const { right, all } = syl(kind); return { ...T.ask('Как это читается?', right[0], all.map(x => ({ t: x[1], ok: x === right })), `${right[0]} читается «${right[1]}»`), v: 1 }; };
+const findSyl = kind => { const { right, all } = syl(kind); return { ...T.ask(`Где написано «${right[1]}»?`, '', all.map(x => ({ t: x[0], ok: x === right })), `«${right[1]}» пишется ${right[0]}`, null, true), v: 1 }; };
+const alPool = () => AL.filter(w => { const n = NEEDS(w.t); return n && n.every(x => C.has.has(x)); });
+const alTask = () => { const w = one(alPool()); return { ...T.ask('Слышен ли здесь лям в артикле?', w.t, [{ t: 'Да, читается', ok: w.moon }, { t: 'Нет, не читается', ok: !w.moon }], w.moon ? 'На ляме сукун, он читается' : 'После ляма шадда, он не читается', w.k), h: 'rule' }; };
+const FEAT = { sukun: 'sk', long: 'long', tanwin: 'tan', shadda: 'sh', al: 'al' };
+const feat = r => C.lex.filter(w => w.n.includes(FEAT[r.kind]) && w.len < 8);
 const readingTasks = r => {
-  if (r.kind === 'signs') return mix(r.signs).concat(mix(r.signs).slice(0, 2)).map((s, i) => i < 6
-    ? T.ask('Что это за знак?', s[0], mix([s, ...others(s, r.signs, 2)]).map(x => ({ t: x[1], ok: x === s })), s[1])
-    : T.ask(`Найдите знак: ${s[1].split(':')[0]}`, '', mix([s, ...others(s, r.signs)]).map(x => ({ t: x[0], ok: x === s })), `${s[0]} — ${s[1]}`, null, true));
+  if (r.kind === 'signs') { const s = mix(r.signs); return compose(s.slice(0, 5).map((x, i) => i % 2 ? T.ask(`Найдите знак: ${x[1].split(':')[0]}`, '', [x, ...others(x, r.signs)].map(y => ({ t: y[0], ok: y === x })), x[1], null, true) : T.ask('Что это за знак?', x[0], [x, ...others(x, r.signs, 2)].map(y => ({ t: y[1], ok: y === x })), x[1])), [...wordC(C.lex.filter(w => w.n.includes('sig') && w.len < 8)), () => { const x = one(r.signs); return T.ask(`Найдите знак: ${x[1].split(':')[0]}`, '', [x, ...others(x, r.signs)].map(y => ({ t: y[0], ok: y === x })), x[1], null, true); }], 13); }
   if (r.kind === 'tajwid') {
     const [h, q] = [r.rules[0][1], r.rules[1][1]], light = 'بتثدذسكهيش', dull = 'سلمنفكهحث';
-    const T2 = (ask, set, no, why) => { const a = one([...set]); return T.ask(ask, '', [a, ...mix([...no]).slice(0, 3)].map(x => ({ t: x, ok: x === a })), `${a} — ${why}`, null, true); };
-    return mix([1, 2, 3].flatMap(() => [T2('Какая буква всегда твёрдая?', h, light, 'твёрдая буква'), T2('Какая буква даёт калькаля с сукуном?', q, dull, 'буква калькаля')])
-      .concat(T2('На какой букве с шаддой делают гунну?', 'نم', 'بتسفكلقد', 'тянется в нос два счёта')));
+    const T2 = (ask, set, no, why) => { const a = one([...set]); return { ...T.ask(ask, '', [a, ...mix([...no]).slice(0, 3)].map(x => ({ t: x, ok: x === a })), `${a} — ${why}`, null, true), h: 'rule' }; };
+    return mix([1, 2].flatMap(() => [T2('Какая буква всегда твёрдая?', h, light, 'твёрдая буква'), T2('Какая буква даёт калькаля с сукуном?', q, dull, 'буква калькаля')]).concat(T2('На какой букве с шаддой делают гунну?', 'نم', 'بتسفكلقد', 'тянется в нос два счёта')));
   }
-  const pool = r.kind === 'al' ? AL : D.drills[r.words], w = mix(pool);
-  const heard = w.slice(0, 3).map(x => T.hearWord(x, pool)), b = w.slice(3).filter(buildable)[0];
-  const more = [T.match(w.slice(4, 7)), T.read(w[7] || w[0]), T.read(w[8] || w[1]), T.miss(one(w.filter(buildable)))].filter(x => !x.few); const hk = w.map(T.haraka).find(Boolean); if (hk && r.kind !== 'al') more.push(hk);
-  const core = r.kind === 'al' ? [alTask(), alTask(), alTask(), alTask()] : [readSyl(r.kind), findSyl(r.kind), readSyl(r.kind), findSyl(r.kind)];
-  return [core[0], core[1], heard[0], more[1], core[2], more[0], heard[1], core[3], ...more.slice(3), ...(b ? [T.build(b, false)] : []), heard[2], more[2]];
+  const pool = C.letters;
+  if (['fatha', 'kasra', 'damma'].includes(r.kind)) { const v = V[{ fatha: 0, kasra: 1, damma: 2 }[r.kind]], l = () => one(pool); return compose([readSyl(r.kind), T.sylHear(l(), pool, v)], [() => readSyl(r.kind), () => findSyl(r.kind), () => T.sylHear(l(), pool, v), () => T.sylWhich(l(), pool, v), () => T.sylMix(l(), pool, v), () => T.sylVow(l(), pool, v), () => T.sylSay(l()), () => T.sylFlash(l(), pool, v), () => T.sylRow(pool), () => T.grid(l(), pool), () => T.sort(l(), pool)], 12); }
+  if (r.kind === 'al') return compose([alTask(), alTask()], [alTask, ...wordC(feat(r))], 13);
+  return compose([readSyl(r.kind), findSyl(r.kind)], [() => readSyl(r.kind), () => findSyl(r.kind), ...wordC(feat(r))], 13);
 };
 
 /* ---------- задания ступеней 2 и 4 ---------- */
 const lone = s => [...s].join(' ');
 const joinTasks = j => {
-  const pool = j.len.flatMap(n => COURSE.join[n]), w = mix(pool), say = x => wordUrl(wkey(x[1], x[2], x[3])), out = [];
+  const pool = j.len.flatMap(n => COURSE.join[n]), say = x => wordUrl(wkey(x[1], x[2], x[3])), w = () => one(pool), share = (a, b) => [...a].filter((c, i) => c === b[i]).length;
   const swap = (x, n = 3) => mix(pool.filter(y => y[0] !== x[0] && y[0].length === x[0].length)).sort((a, b) => share(b[0], x[0]) - share(a[0], x[0])).slice(0, n);
-  const share = (a, b) => [...a].filter((c, i) => c === b[i]).length;
-  if (j.kind === 'break') {
-    const fits = w.filter(x => [...x[0]].slice(0, -1).filter(c => L.nojoin.includes(c)).length === 1 && new Set(x[0]).size === x[0].length);
-    fits.slice(0, 5).forEach(x => { const c = [...x[0]].slice(0, -1).find(c => L.nojoin.includes(c)); out.push({ ...T.ask('После какой буквы в слове разрыв?', x[0], [...x[0]].map(t => ({ t, ok: t === c })), `${c} не соединяется со следующей буквой`, null, true), say: say(x) }); });
-    for (let i = 0; i < 3; i++) { const c = one([...L.nojoin]), no = mix([...'بتثجحخسشصضطظعغفقكلمنهي']).slice(0, 3); out.push(T.ask('Какая буква не соединяется со следующей?', '', [c, ...no].map(t => ({ t, ok: t === c })), `Это ${c}`, null, true)); }
-    return mix(out);
-  }
-  if (j.kind === 'alike') {
-    const fam = ['بتثني', 'جحخ', 'سش', 'صض', 'طظ', 'عغ', 'فق', 'دذ', 'رز'];
-    for (const x of w) { if (out.length > 7) break; const L2 = [...x[0]], i = L2.findIndex((c, k) => fam.some(f => f.includes(c)) && L2.indexOf(c) === L2.lastIndexOf(c) && (k > 0 || Math.random() < .4)); if (i < 0) continue; const f = fam.find(f => f.includes(L2[i])); const more = f.length < 3 ? mix([...'بجسصعفدر'].filter(c => !f.includes(c))).slice(0, 2) : [];
-      out.push({ ...T.ask(['Какая буква стоит первой?', 'Какая буква стоит второй?', 'Какая буква стоит третьей?', 'Какая буква стоит четвёртой?'][i], x[0], [...mix([...f].filter(c => c !== L2[i])).slice(0, 3), L2[i], ...more].map(t => ({ t, ok: t === L2[i] })), `Это «${nameOf[L2[i]]}»`, null, true), say: say(x), l: L2[i] }); }
-    return out;
-  }
-  w.slice(0, 10).forEach((x, i) => out.push({ ...(i % 2
-    ? T.ask('Из каких букв это слово?', x[0], [x, ...swap(x)].map(y => ({ t: lone(y[0]), ok: y === x })), `${x[0]} — это ${lone(x[0])}`, null, true)
-    : T.ask('Как эти буквы выглядят вместе?', lone(x[0]), [x, ...swap(x)].map(y => ({ t: y[0], ok: y === x })), `Вместе: ${x[0]}`, null, true)), say: say(x) }));
-  return out;
+  const brk = () => { const x = one(pool.filter(x => [...x[0]].slice(0, -1).filter(c => L.nojoin.includes(c)).length === 1 && new Set(x[0]).size === x[0].length)); if (!x) return null; const c = [...x[0]].slice(0, -1).find(c => L.nojoin.includes(c)); return { ...T.ask('После какой буквы в слове разрыв?', x[0], [...x[0]].map(t => ({ t, c: t, ok: t === c })), `${c} не соединяется со следующей буквой`, null, true), say: say(x) }; };
+  const nj = () => { const c = one([...L.nojoin]); return T.ask('Какая буква не соединяется со следующей?', '', [c, ...mix([...'بتثجحخسشصضطظعغفقكلمنهي']).slice(0, 3)].map(t => ({ t, c: t, ok: t === c })), `Это ${c}`, null, true); };
+  const njs = () => ({ h: 'sort', kind: 'sort', rl: 1, q: 'Соединяется ли буква со следующей?', bins: [['1', 'Соединяется'], ['0', 'Не соединяется']], items: mix([...mix([...L.nojoin]).slice(0, 3).map(c => ({ t: c, c: '0' })), ...mix([...'بتثجحخسشصضطظعغفقكلمنهي']).slice(0, 3).map(c => ({ t: c, c: '1' }))]), tell: 'Не соединяются ا د ذ ر ز و' });
+  const join = () => { const x = w(); return { ...T.ask('Как эти буквы выглядят вместе?', lone(x[0]), [x, ...swap(x)].map(y => ({ t: y[0], ok: y === x })), `Вместе: ${x[0]}`, null, true), say: say(x) }; };
+  const split = () => { const x = w(); return { ...T.ask('Из каких букв это слово?', x[0], [x, ...swap(x)].map(y => ({ t: lone(y[0]), ok: y === x })), `${x[0]} — это ${lone(x[0])}`, null, true), say: say(x) }; };
+  const count = () => { const x = w(), n = x[0].length; return { ...T.ask('Сколько букв в этом слове?', x[0], [n, ...mix([2, 3, 4, 5].filter(y => y !== n)).slice(0, 3)].map(y => ({ t: String(y), ok: y === n })), `${n}: ${lone(x[0])}`), say: say(x) }; };
+  const flash = () => { const x = w(); return { h: 'flash', kind: 'flash', q: 'Запомните слово', show: x[0], opts: mix([x, ...swap(x)]).map(y => ({ t: y[0], ok: y === x })), tell: `Это было ${x[0]}`, say: say(x) }; };
+  const build = () => { const x = w(); return { h: 'build', q: 'Соберите слово по образцу', model: x[0], build: x[0], extra: mix([...'بتسعلمنير'].filter(c => !x[0].includes(c))).slice(0, 2), tell: `Слово: ${x[0]}`, say: say(x) }; };
+  const alike = () => { const x = w(), fam = ['بتثني', 'جحخ', 'سش', 'صض', 'طظ', 'عغ', 'فق', 'دذ', 'رز'], c = [...x[0]], i = mix(c.map((_, k) => k)).find(k => fam.some(f => f.includes(c[k])) && c.indexOf(c[k]) === c.lastIndexOf(c[k])); if (i == null) return null; const f = fam.find(f => f.includes(c[i])), more = f.length < 3 ? mix([...'بجسصعفدر'].filter(z => !f.includes(z))).slice(0, 2) : []; return { ...T.ask(['Какая буква стоит первой?', 'Какая буква стоит второй?', 'Какая буква стоит третьей?', 'Какая буква стоит четвёртой?'][i], x[0], [...mix([...f].filter(z => z !== c[i])).slice(0, 3), c[i], ...more].map(t => ({ t, c: t, ok: t === c[i] })), `Это «${nameOf[c[i]]}»`, null, true), say: say(x), l: c[i] }; };
+  const row = () => ({ h: 'row', kind: 'row', q: 'Назовите буквы каждого слова вслух', items: mix(pool).slice(0, 3).map(x => ({ t: x[0], n: [...x[0]].map(c => nameOf[c].split(' ')[0]).join(', '), u: say(x) })), tell: '' });
+  const pairs = () => { const p = mix(pool.filter(x => x[0].length < 4)).slice(0, 3); return { h: 'pairs', q: 'Соедините слово и его буквы', pairs: p.map(x => [x[0], `<span class="ar">${lone(x[0])}</span>`]), tell: 'Все пары верны' }; };
+  return j.kind === 'break' ? compose([njs(), brk()], [brk, nj, build, count, row, split, flash], 12) : j.kind === 'alike' ? compose([alike()], [alike, alike, split, flash, build, row, pairs, join, count], 13) : compose([join(), split()], [join, split, build, flash, count, row, pairs], 13);
 };
 const ruleTask = (set, e) => {
   const [s, a, i, r] = e, ws = ayahWords(s, a), pair = set.pair || set.pairIf === r;
   const lbl = [...new Set((set.only || Object.keys(set.o)).map(k => set.o[k]))], right = set.o[r];
   const from = set.ayah ? Math.max(0, ws.length - 4) : i, to = pair ? i + 2 : i + 1;
   const big = ws.slice(from, to).map((w, k) => from + k >= i ? `<mark>${w}</mark>` : w).join(' ');
-  return { q: set.q, big, phrase: true, opts: (lbl.length > 4 ? mix([right, ...mix(lbl.filter(x => x !== right)).slice(0, 3)]) : lbl).map(t => ({ t, ok: t === right })), keep: true, tell: right, say: pair || set.ayah ? ayahUrl(s, a) : wordUrl(wkey(s, a, i)), from: `Сура ${SURAHS[s - 1][0]}, аят ${a}` };
+  return { h: 'rule', q: set.q, big, phrase: true, opts: (lbl.length > 4 ? mix([right, ...mix(lbl.filter(x => x !== right)).slice(0, 3)]) : lbl).map(t => ({ t, ok: t === right })), keep: true, tell: right, say: pair || set.ayah ? ayahUrl(s, a) : wordUrl(wkey(s, a, i)), from: `Сура ${SURAHS[s - 1][0]}, аят ${a}` };
 };
-const setPool = set => COURSE.rules[set.src].filter(e => !set.only || set.only.includes(e[3]));
-const setTasks = (set, n) => { const p = setPool(set), g = [...new Set(p.map(e => e[3]))].map(r => mix(p.filter(e => e[3] === r))), out = []; for (let k = 0; out.length < n; k++) { const e = g[k % g.length].pop(); if (e) out.push(ruleTask(set, e)); } return mix(out); };
+const setPool = set => COURSE.rules[set.src].filter(e => { if (set.only && !set.only.includes(e[3])) return false; const ws = ayahWords(e[0], e[1]), pair = set.pair || set.pairIf === e[3]; return plainFor(ws.slice(set.ayah ? Math.max(0, ws.length - 4) : e[2], pair ? e[2] + 2 : e[2] + 1).join(' ')); });
+const setTasks = (set, n) => { const p = setPool(set), g = [...new Set(p.map(e => e[3]))].map(r => mix(p.filter(e => e[3] === r))), out = []; for (let k = 0; out.length < n; k++) { const e = g[k % g.length].pop(); if (e) out.push(ruleTask(set, e)); else if (g.every(x => !x.length)) break; } return mix(out); };
+const setGroups = set => { const p = setPool(set), o = {}; p.forEach(e => (o[set.o[e[3]]] ||= []).push(e)); return Object.entries(o).filter(([, v]) => v.length > 1); };
+const setMore = set => { const g = setGroups(set); if (g.length < 2) return []; const ph = e => ruleTask(set, e);
+  return [() => { const two = mix(g).slice(0, 2), it = mix(two.flatMap(([n, v]) => mix(v).slice(0, 3).map(e => ({ t: ph(e).big, c: n })))); return { h: 'sort', kind: 'sort', rl: 1, q: set.q, bins: two.map(([n]) => [n, n]), items: it, tell: 'Все примеры на местах' }; },
+    () => { const [n, v] = one(g), yes = Math.random() < .5, e = yes ? one(v) : one(one(g.filter(x => x[0] !== n))[1]), t = ph(e); return { ...t, h: 'rule', q: `${set.q} Верно ли: «${n}»?`, opts: [{ t: 'Верно', ok: yes }, { t: 'Неверно', ok: !yes }] }; },
+    ...(g.length > 2 ? [() => { const p = mix(g).slice(0, 3).map(([n, v]) => { const t = ph(one(v)); return [t.big.replace(/<[^>]+>/g, ''), n, t.big]; }); return new Set(p.map(x => x[0])).size < 3 ? null : { h: 'pairs', rl: 1, q: 'Соедините пример и правило', pairs: p, tell: 'Все пары верны' }; }] : [])]; };
 const say14 = h => [...h[3]].map(c => LETTER_SAY[c]).join(', ');
 const headTasks = () => mix(COURSE.heads).slice(0, 8).map((h, i) => { const t = x => ayahWords(x[0], x[1])[0].replace(/ .*/, ''), o = [h, ...mix(COURSE.heads.filter(x => x !== h)).slice(0, 3)], url = wordUrl(wkey(h[0], h[1], 0)); return i % 2 ? { q: 'Послушайте и выберите начало суры', url, ar: true, opts: mix(o.map(x => ({ t: t(x), ok: x === h }))), tell: say14(h) } : { ...T.ask('Как это прочитать?', t(h), o.map(x => ({ t: say14(x), ok: x === h })), say14(h)), say: url }; });
 const signTasks = signs => mix(signs).map((s, i) => i % 2 ? T.ask(`Какой знак: ${s[1]}?`, '', [s, ...others(s, signs)].map(x => ({ t: x[0], ok: x === s })), `${s[0]} — ${s[1]}`, null, true) : T.ask('Что значит этот знак?', s[0], [s, ...others(s, signs, 2)].map(x => ({ t: x[1], ok: x === s })), s[1]));
-const qalTask = () => { const g = one(COURSE.rules.qal), w = e => ayahWords(e[0], e[1])[e[2]], o = [g, ...mix(COURSE.rules.noqal).slice(0, 3)]; return { ...T.ask('В каком слове есть калькаля?', '', o.map(e => ({ t: w(e), ok: e === g })), `Калькаля в слове ${w(g)}`, null, true), say: wordUrl(wkey(...g)) }; };
-const pairTasks = d => { const set = [...d.set].map(c => LET.find(l => l.c === c)), out = []; let bag = []; for (let i = 0; i < 9; i++) { if (!bag.length) bag = mix(set); const l = bag.pop(); out.push({ l: l.c, q: 'Какую букву назвал чтец?', url: nameUrl(l.c), ar: true, keep: true, opts: set.map(x => ({ t: x.c, ok: x === l })), tell: `Это «${l.name}» ${l.c}` }); } return out; };
-const silentTasks = () => { const ws = []; for (let s = 114; s > 60; s--) QURAN.s[s - 1].forEach((t, a) => t.split('|').forEach((w, i) => { const c = w.replace(/ .*/, ''); if (bare(c).length < 8 && (/و[\u0652]?ا\u06df$/.test(c) || (/^ٱل[^ل\u064b-\u0652][\u064b-\u0650]*\u0651/.test(c)))) ws.push([c, s, a + 1, i]); }));
+const qalTask = () => { const w = e => ayahWords(e[0], e[1])[e[2]], g = one(COURSE.rules.qal.filter(e => plainFor(w(e)))), o = [g, ...mix(COURSE.rules.noqal.filter(e => plainFor(w(e)))).slice(0, 3)]; return { ...T.ask('В каком слове есть калькаля?', '', o.map(e => ({ t: w(e), ok: e === g })), `Калькаля в слове ${w(g)}`, null, true), say: wordUrl(wkey(...g)), h: 'rule' }; };
+const pairTasks = d => { const set = [...d.set].map(c => LET.find(l => l.c === c)); let bag = []; const nx = () => { if (!bag.length) bag = mix(set); return bag.pop(); }; return compose([T.hearName(nx(), set), T.which(nx(), set)], [() => T.hearName(nx(), set), () => T.which(nx(), set), () => T.same(nx(), set), () => T.sylHear(nx(), set), () => T.sylWhich(nx(), set), () => T.sylSay(nx()), () => T.sort(nx(), set), () => T.wHear(one(set.flatMap(l => withLetter(l.c))), set.flatMap(l => withLetter(l.c)))], 13); };
+const silentTasks = () => { const ws = []; for (let s = 114; s > 60; s--) QURAN.s[s - 1].forEach((t, a) => t.split('|').forEach((w, i) => { const c = w.replace(/ .*/, ''); if (bare(c).length < 8 && plainFor(c) && (/و[\u0652]?ا\u06df$/.test(c) || (/^ٱل[^ل\u064b-\u0652][\u064b-\u0650]*\u0651/.test(c)))) ws.push([c, s, a + 1, i]); }));
   const A = mix(ws.filter(w => w[0].endsWith('\u06df'))).slice(0, 4), B = mix(ws.filter(w => !w[0].endsWith('\u06df'))).slice(0, 4);
   return mix([...A.map(w => [w, 'ا']), ...B.map(w => [w, 'ل'])]).map(([w, c]) => ({ ...T.ask('Какая буква пишется, но не читается?', w[0], [...new Set([c, ...mix([...bare(w[0])].filter(x => x !== c && !'ٱا'.includes(x) && /[\u0621-\u064a]/.test(x)))])].slice(0, 4).map(t => ({ t, ok: t === c })), c === 'ا' ? 'Алиф после «вав» в конце глагола не читается' : 'Лям артикля сливается со следующей буквой', null, true), say: wordUrl(wkey(w[1], w[2], w[3])) })); };
 const SPOT = { 'Сакт': 'Короткая пауза без вдоха', 'Ималя': '«а» наклоняется к «э»', 'Ишмам': 'Губы округляются без звука', 'Тасхиль': 'Вторая хамза звучит мягко' };
 const spotTasks = () => mix(SPECIAL.places).map(([s, a, k, d]) => { const ws = ayahWords(s, a), i = Math.max(0, ws.findIndex(w => /[\u06dc\u06ea-\u06ec]/.test(w))), from = Math.max(0, i - 1); return { q: 'Что особенного в этом месте?', big: ws.slice(from, i + 2).map((w, j) => from + j === i ? `<mark>${w}</mark>` : w).join(' '), phrase: true, from: `Сура ${SURAHS[s - 1][0]}, аят ${a}`, keep: true, opts: Object.entries(SPOT).map(([n, t]) => ({ t, ok: n === k })), tell: `${k}: ${SPOT[k].toLowerCase()}`, say: ayahUrl(s, a) }; });
-const ruleTasks = r => r === SILENT ? silentTasks() : r === SPECIAL ? spotTasks() : r.exam ? mix(TAJWID.flatMap(x => x.sets ? x.sets.slice(-1).flatMap(s => setTasks(s, 2)) : [])).concat(headTasks().slice(0, 1), signTasks(TAJWID.find(x => x.signs).signs).slice(0, 2), [qalTask()], tapTasks(['ik', 'iq', 'ql', 'm4', 'm6'], 5))
-  : r.signs ? signTasks(r.signs) : r.heads ? headTasks() : [...r.sets.flatMap(s => setTasks(s, r.sets.length > 1 ? 5 : 8)), ...tapTasks({ t2: ['ik'], t3: ['iq', 'ik'], t5: ['m4', 'm6'] }[r.id] || [], 4)];
-const wordTasks = k => { const w = mix(COURSE.words[k]).map(([t, s, a, i]) => ({ t, k: wkey(s, a, i) })), b = w.filter(buildable), pick = (n, m) => w.slice(n, n + m), hk = w.slice(20).map(T.haraka).filter(Boolean), ms = b.slice(8, 24).map(T.miss).filter(x => !x.few);
-  return [T.read(w[0]), T.hearWord(w[1], pick(30, 12).concat(w[1])), T.read(w[2]), T.match(pick(3, 3)), ...ms.slice(0, 2), T.read(w[6]), ...hk.slice(0, 2), T.hearWord(w[7], pick(42, 12).concat(w[7])), ...(b[0] ? [T.build(b[0], false)] : []), T.read(w[8]), T.match(pick(9, 3)), T.read(w[12])]; };
+const ruleTasks = r => r === SILENT ? compose(silentTasks().slice(0, 5), [() => silentTasks()[0], () => { const t = silentTasks(), a = t.filter(x => x.opts.find(o => o.ok).t === 'ا').slice(0, 3), b = t.filter(x => x.opts.find(o => o.ok).t === 'ل').slice(0, 3); return { h: 'sort', kind: 'sort', rl: 1, q: 'Какая буква здесь не читается?', bins: [['a', 'Алиф'], ['l', 'Лям']], items: mix([...a.map(x => ({ t: x.big, c: 'a' })), ...b.map(x => ({ t: x.big, c: 'l' }))]), tell: 'Все слова на местах' }; }, () => { const t = silentTasks().slice(0, 3); return { h: 'row', kind: 'row', w1: 1, q: 'Прочитайте слова вслух', items: t.map(x => ({ t: x.big, n: '', u: x.say })), tell: '' }; }], 12) : r === SPECIAL ? compose(spotTasks(), [() => ({ h: 'pairs', q: 'Соедините название и правило', pairs: mix(Object.entries(SPOT)).slice(0, 3), tell: 'Все пары верны', txt: 1 })], 8) : r.exam ? mix(TAJWID.flatMap(x => x.sets ? x.sets.slice(-1).flatMap(s => setTasks(s, 2)) : [])).concat(headTasks().slice(0, 1), signTasks(TAJWID.find(x => x.signs).signs).slice(0, 2), [qalTask()], tapTasks(['ik', 'iq', 'ql', 'm4', 'm6'], 5))
+  : r.signs ? compose(signTasks(r.signs), [() => ({ h: 'pairs', q: 'Соедините знак и его смысл', pairs: mix(r.signs).slice(0, 3).map(s => [s[0], s[1]]), tell: 'Все пары верны' }), () => { const s = one(r.signs), x = one(r.signs), yes = Math.random() < .5 || s === x; return { h: 'same', q: `Верно ли: «${(yes ? s : x)[1]}»?`, big: s[0], keep: true, opts: [{ t: 'Верно', ok: yes }, { t: 'Неверно', ok: !yes }], tell: `${s[0]} — ${s[1]}` }; }], 13)
+  : r.heads ? compose(headTasks(), [() => { const p = mix(COURSE.heads).slice(0, 3); return { h: 'pairs', q: 'Соедините буквы и чтение', pairs: p.map(h => [ayahWords(h[0], h[1])[0].replace(/ .*/, ''), say14(h)]), tell: 'Все пары верны' }; }, () => { const o = mix(COURSE.heads).slice(0, 3), h = o[0]; return { h: 'which', kind: 'which', q: 'Какой голос читает эти буквы?', big: ayahWords(h[0], h[1])[0].replace(/ .*/, ''), items: mix(o.map(x => ({ url: wordUrl(wkey(x[0], x[1], 0)), ok: x === h }))), tell: say14(h) }; }, () => { const p = mix(COURSE.heads).slice(0, 3); return { h: 'row', kind: 'row', q: 'Прочитайте начала сур вслух', items: p.map(h => ({ t: ayahWords(h[0], h[1])[0].replace(/ .*/, ''), n: say14(h), u: wordUrl(wkey(h[0], h[1], 0)) })), tell: '' }; }], 13)
+  : compose(mix(r.sets.flatMap(s => setTasks(s, r.sets.length > 1 ? 3 : 4))), [...r.sets.flatMap(setMore), ...({ t2: 1, t3: 1, t5: 1 }[r.id] ? [() => tapTasks({ t2: ['ik'], t3: ['iq', 'ik'], t5: ['m4', 'm6'] }[r.id], 1)[0]] : []), () => setTasks(one(r.sets), 1)[0]], 14);
+const wordTasks = k => { const [lo, hi, f] = { v1: [2, 4, null], v2: [4, 6, null], v3: [5, 9, ['al', 'sig']] }[k], ws = C.lex.filter(w => w.len >= lo && w.len <= hi && (!f || f.some(x => w.n.includes(x)))); return compose([T.wRead(one(ws)), T.wHear(one(ws), ws), T.wRow(mix(ws).slice(0, 4))], [...wordC(ws), () => T.wRead(one(ws))], 15); };
 const TAPS = { ik: 'где «н» или «м» читается скрыто, в нос', iq: 'где «н» превращается в «м»', ql: 'где есть калькаля', m4: 'где тянут четыре или пять счётов', m6: 'где тянут шесть счётов' };
-const tapTasks = (kinds, n) => { const found = []; for (const k of kinds) { const o = []; for (let s = 114; s > 49 && o.length < 40; s--) QURAN.s[s - 1].forEach((t, a) => { const ws = t.split('|'); if (ws.length < 3 || ws.length > 8) return; const h = tint(ws), hit = h.map((x, i) => x.includes(`j-${k}"`) ? i : -1).filter(i => i >= 0); if (hit.length === 1) o.push({ kind: 'tap', q: `Нажмите на слово, ${TAPS[k]}`, ws, hit: hit[0], html1: h, say: ayahUrl(s, a + 1), from: `Сура ${SURAHS[s - 1][0]}, аят ${a + 1}`, tell: `Здесь: ${ws[hit[0]]}` }); }); found.push(mix(o)); } const out = []; for (let i = 0; found.length && out.length < n && i < 40; i++) { const x = found[i % found.length].pop(); if (x) out.push(x); } return out; };
-const mixTasks = () => mix(L.reading.filter(r => !['signs', 'tajwid'].includes(r.kind)).flatMap(r => mix(readingTasks(r)).slice(0, r.kind === 'al' ? 1 : 2))).slice(0, 15);
+const tapTasks = (kinds, n) => { const found = []; for (const k of kinds) { const o = []; for (let s = 114; s > 49 && o.length < 40; s--) QURAN.s[s - 1].forEach((t, a) => { const ws = t.split('|'); if (ws.length < 3 || ws.length > 8 || !plainFor(t.replace(/\|/g, ' '))) return; const h = tint(ws), hit = h.map((x, i) => x.includes(`j-${k}"`) ? i : -1).filter(i => i >= 0); if (hit.length === 1) o.push({ h: 'tap', kind: 'tap', q: `Нажмите на слово, ${TAPS[k]}`, ws, hit: hit[0], html1: h, say: ayahUrl(s, a + 1), from: `Сура ${SURAHS[s - 1][0]}, аят ${a + 1}`, tell: `Здесь: ${ws[hit[0]]}` }); }); found.push(mix(o)); } const out = []; for (let i = 0; found.length && out.length < n && i < 40; i++) { const x = found[i % found.length].pop(); if (x) out.push(x); } return out; };
+const mixTasks = () => mix([R.r4, R.r5, R.r6, R.r7, R.r8].flatMap(r => mix(readingTasks(r)).slice(0, 3)));
 
 /* ---------- общее меню ---------- */
 const ICON = { map: '<path d="M6 21V5l6-2 6 2v16M6 21h12M10 21v-6a2 2 0 0 1 4 0v6"/>', review: '<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>', st7: '<path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>', help: '<path d="M5 4h11l3 3v13H5zM9 10h6M9 14h6"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>' };
@@ -249,8 +300,8 @@ const viewMap = () => {
   app.innerHTML = `<section class="hero"><div class="wrap"><div class="say">
     <h1>От первой буквы до всего Корана</h1>
     <p>${begun ? `Ступень ${g.st} из 7. Дальше: ${g.title[0].toLowerCase() + g.title.slice(1)}.` : 'Семь ступеней по порядку. Начинаете с алифа, заканчиваете чтением всех 114 сур. Арабский знать не нужно.'}</p>
-    <div class="ex" style="justify-content:start"><button class="btn" id="go">${begun ? 'Продолжить' : 'Начать с алифа'}</button>${begun ? (d ? `<button class="btn alt" id="rev">Повторить: ${d} ${plural(d, 'тема', 'темы', 'тем')}</button>` : '') : '<button class="btn alt" id="plc">Я уже что-то умею</button>'}</div>
-  </div>${ARCH(lv && lv.kind === 'letter' ? lv.label : 'ق')}</div></section>
+    <div class="ex" style="justify-content:start"><button class="btn" id="go">${begun ? 'Продолжить' : 'Начать обучение'}</button>${begun ? (d ? `<button class="btn alt" id="rev">Повторить: ${d} ${plural(d, 'тема', 'темы', 'тем')}</button>` : '') : '<button class="btn alt" id="plc">Я уже что-то умею</button>'}</div>
+  </div>${ARCH(lv && lv.kind === 'letter' ? lv.label : 'ا')}</div></section>
   ${begun ? `<section class="daily"><div class="wrap">${WEEK()}<div class="stats"><span><b>${letters}</b>из 28 букв</span><span><b>${LEVELS.filter(l => done(l.id)).length}</b>из ${LEVELS.length} уровней</span><span><b>${pagesRead()}</b>из 604 страниц</span><span><b>${n}</b>${plural(n, 'день', 'дня', 'дней')} подряд</span></div></div></section>` : ''}
   <section class="world w1"><div class="wrap"><h2>Весь путь</h2><ol class="route">${STAGES.map((s, i) => { const [a, b] = stageStat(i + 1), full = a >= b, now = g.st === i + 1; return `<li class="${full ? 'full' : now ? 'cur' : ''}"><button data-st="${i + 1}"><span class="k"><i></i><b>${i + 1}</b></span><span class="tx"><b>${s.t}</b><span>${s.d}</span><span class="pr"><i style="width:${a ? Math.max(3, a / b * 100) : 0}%"></i></span><small>${full ? 'Пройдено' : `${a} из ${b} ${['', 'уровней', 'уровней', 'уровней', 'уровней', 'шагов', 'сур', 'страниц'][i + 1]}`}${now ? '. Вы здесь' : ''}</small></span></button></li>`; }).join('')}</ol></div></section>${NAV('map')}`;
   $('#go').onclick = () => location.hash = g.hash;
@@ -260,12 +311,12 @@ const viewMap = () => {
 
 /* ---------- страница ступени ---------- */
 const mapNodes = w => {
-  const ls = LEVELS.map((l, i) => ({ ...l, n: i })).filter(l => l.w === w), nx = next(), step = 104, H = ls.length * step + 10;
+  const ls = LEVELS.map((l, i) => ({ ...l, n: i })).filter(l => l.w === w), nx = next(), step = 118, H = ls.length * step + 10;
   const pos = ls.map((_, i) => [50 + 32 * Math.sin(i * .9), i * step + 52]);
   const d = pos.map(([x, y], i) => i ? `C${pos[i - 1][0]} ${pos[i - 1][1] + step / 2} ${x} ${y - step / 2} ${x} ${y}` : `M${x} ${y}`).join('');
   return `<div class="path" style="height:${H}px"><svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="#ffffff66" stroke-width="5" stroke-dasharray="2 12" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>${ls.map((l, i) => {
     const st = S.stars[l.id] || 0, ok = open(l.n);
-    return `<button class="node k-${l.kind}${done(l.id) ? ' done' : ''}${l.n === nx ? ' now' : ''}" style="left:${pos[i][0]}%;top:${pos[i][1]}px" data-lv="${l.n}" aria-disabled="${!ok}" aria-label="${l.title}${ok ? '' : ', закрыто'}${st ? `, звёзд: ${st}` : ''}"><i></i><span class="ar">${l.label}</span>${st ? `<small>${stars(st)}</small>` : ''}</button>`;
+    return `<button class="node k-${l.kind}${done(l.id) ? ' done' : ''}${l.n === nx ? ' now' : ''}" style="left:${pos[i][0]}%;top:${pos[i][1]}px" data-lv="${l.n}" aria-disabled="${!ok}" aria-label="${l.title}${ok ? '' : ', закрыто'}${st ? `, звёзд: ${st}` : ''}"><i></i><span class="ar">${l.label}</span><em>${l.cap || ''}</em>${st ? `<small>${stars(st)}</small>` : ''}</button>`;
   }).join('')}</div>`;
 };
 const rowsOf = ls => `<div class="list">${ls.map(l => { const n = LEVELS.indexOf(l), ok = open(n), st = S.stars[l.id] || 0; return `<button class="row${done(l.id) ? ' done' : ''}${n === next() ? ' cur' : ''}" data-lv="${n}" aria-disabled="${!ok}"><span class="k"><i></i><span class="ar">${l.label}</span></span><span><b>${l.title}</b><small>${st ? stars(st) : done(l.id) ? 'Пройдено' : ok ? 'Открыто' : 'Откроется после предыдущего'}</small></span></button>`; }).join('')}</div>`;
@@ -292,7 +343,7 @@ const viewStage = n => {
 
 /* ---------- экран урока ---------- */
 const shell = (pct, body, under) => {
-  app.innerHTML = `<div class="play"><div class="top"><button class="x" aria-label="Закрыть урок">×</button><div class="bar"><i style="width:${pct}%"></i></div></div><div class="body">${body}</div><div class="under">${under}</div></div>`;
+  app.innerHTML = dsp(`<div class="play"><div class="top"><button class="x" aria-label="Закрыть урок">×</button><div class="bar"><i style="width:${pct}%"></i></div><button class="hb" id="hlp" hidden>Подсказка</button></div><div class="body">${body}</div><div class="under">${under}</div><dialog class="sheet" id="hsheet" aria-label="Подсказка"></dialog></div>`);
   $('.x').onclick = () => { const l = LEVELS.find(x => '#' + x.id === location.hash); const h = location.hash.slice(1); location.hash = l ? 'st' + l.w : h.startsWith('game') || h === 'review' ? (h === 'review' ? 'map' : 'review') : /^m\d/.test(h) ? 's' + h.slice(1) : 'map'; }; scrollTo({ top: 0, behavior: 'instant' });
 };
 const wordBtns = (ws, c) => `<div class="words">${ws.map(w => `<button class="w ar" data-k="${w.k}" aria-label="Слушать слово ${w.t}">${c ? paint(w.t, c) : w.t}</button>`).join('')}</div>`;
@@ -300,39 +351,49 @@ const bindWords = () => $$('[data-k]').forEach(b => b.onclick = () => play(wordU
 const NEXT = t => `<button class="btn" id="next">${t}</button>`;
 
 // урок буквы: четыре коротких экрана вместо одного длинного
-const say3 = (c, big) => `<div class="says"><button class="sayb" data-v="n" aria-label="Послушать название буквы">${EAR}<span>Название</span></button><button class="sayb" data-v="v" aria-label="Послушать букву с огласовками">${EAR}<span>а, и, у</span></button></div>`;
-const bindSay = (c, root = document) => $$('[data-v]', root).forEach(b => b.onclick = () => play(b.dataset.v === 'n' ? nameUrl(c) : vowUrl(c), b));
+const say3 = c => { const v = (C || ctxDone()).v; return `<div class="says${v.length ? '' : ' one'}"><button class="sayb" data-v="n" aria-label="Послушать название буквы">${EAR}<span>Название</span></button>${v.length ? `<button class="sayb" data-v="v" aria-label="Послушать букву с огласовками">${EAR}<span class="ar">${v.map(x => sylT(c, x)).join(' ')}</span></button>` : ''}</div>`; };
+const bindSay = (c, root = document) => $$('[data-v]', root).forEach(b => b.onclick = () => { const v = (C || ctxDone()).v; if (b.dataset.v === 'n') return play(nameUrl(c), b); if (v.length > 2) return play(triple(c), b); let i = 0; const nx = () => i < v.length && play(sylU(c, v[i++]), b, nx); nx(); });
 const formsOf = c => `<div class="forms">${['отдельно', 'начало', 'середина', 'конец'].map((t, p) => `<div><span class="ar">${form(c, p)}</span>${t}</div>`).join('')}</div>`;
 const introLetter = (i, go) => {
-  const l = LET[i], m = LETTER_MORE[l.c], nm = L.names[l.c], solo = L.nojoin.includes(l.c); let k = 0;
+  const l = LET[i], m = LETTER_MORE[l.c], solo = L.nojoin.includes(l.c), like = m.alike.filter(c => C.has.has(c)), ws = withLetter(l.c).slice(0, 4); let k = 0;
   const pages = [
     () => [`<h2>Послушайте букву</h2><div class="board"><span class="glyph ar">${l.c}</span><b>${l.name}</b></div>${say3(l.c)}<p class="hint ink">${l.how}</p>`, () => { bindSay(l.c); play(nameUrl(l.c), $('[data-v="n"]')); }],
-    () => [`<h2>Где рождается звук</h2><div class="where">${MOUTH(l.c)}</div><div class="tips"><p><b>Попробуйте.</b> ${m.try}</p><p class="miss"><b>Частая ошибка.</b> ${m.miss}</p></div>${say3(l.c)}`, () => bindSay(l.c)],
-    () => [`<h2>Как выглядит в слове</h2>${formsOf(l.c)}${solo ? '<p class="hint">Со следующей буквой не соединяется.</p>' : '<p class="hint">Главная часть и точки сохраняются, хвостик виден в конце.</p>'}<h3>Не путайте</h3><div class="alike">${[l.c, ...m.alike].map(c => `<button class="al${c === l.c ? ' me' : ''}" data-n="${c}"><span class="ar">${c}</span>${nameOf[c]}</button>`).join('')}</div><p class="hint">Нажимайте на буквы и сравнивайте звук.</p>`, () => $$('[data-n]').forEach(b => b.onclick = () => play(nameUrl(b.dataset.n), b))],
-    () => [`<h2>Буква в словах Корана</h2><p class="hint">Нажмите на слово и найдите в нём звук буквы «${l.name}».</p><div class="words big">${D.letters[l.c].map(w => `<button class="w ar" data-k="${w.k}" aria-label="Слушать слово ${w.t}">${paint(w.t, l.c)}</button>`).join('')}</div>${nm ? `<button class="link" data-k="${D.names[nm[0]].k}">Эта буква в начале суры: ${nm[1]}</button>` : ''}`, bindWords]
+    () => [`<h2>Где рождается звук</h2><div class="where">${MOUTH(l.c)}</div><div class="tips"><p><b>Попробуйте.</b> ${ara(m.try)}</p><p class="miss"><b>Частая ошибка.</b> ${ara(m.miss)}</p></div>${say3(l.c)}`, () => bindSay(l.c)],
+    () => [`<h2>Как выглядит в слове</h2>${formsOf(l.c)}${solo ? '<p class="hint">Со следующей буквой не соединяется.</p>' : '<p class="hint">Главная часть и точки сохраняются, хвостик виден в конце.</p>'}${like.length ? `<h3>Не путайте с тем, что уже знаете</h3><div class="alike">${[l.c, ...like].map(c => `<button class="al${c === l.c ? ' me' : ''}" data-n="${c}"><span class="ar">${c}</span>${nameOf[c]}<small>${LOOK[c]}</small></button>`).join('')}</div><p class="hint">Нажимайте на буквы и сравнивайте звук.</p>` : `<p class="hint">${LOOK[l.c][0].toUpperCase() + LOOK[l.c].slice(1)}.</p>`}`, () => $$('[data-n]').forEach(b => b.onclick = () => play(nameUrl(b.dataset.n), b))],
+    ...(C.v.length ? [() => [`<h2>Читаем слоги</h2><p class="hint">Прочитайте сами, потом нажмите и сверьтесь с чтецом.</p><div class="words big">${C.v.map((v, j) => `<button class="w ar" data-s3="${j}">${sylT(l.c, v)}</button>`).join('')}</div>${ws.length ? `<h3>Уже можно прочитать в Коране</h3><p class="hint">В этих словах только знакомые буквы и знаки.</p><div class="words">${ws.map(w => `<button class="w ar" data-k="${w.k}" aria-label="Слушать слово">${paint(w.t, l.c)}</button>`).join('')}</div>` : ''}`, () => { bindWords(); $$('[data-s3]').forEach(b => b.onclick = () => play(sylU(l.c, C.v[b.dataset.s3]), b)); }]] : [])
   ];
-  const show = () => { stop(); const [html, bind] = pages[k](); shell(2 + k * 2, `${html}<div class="dots" aria-label="Экран ${k + 1} из 4">${pages.map((_, j) => `<i class="${j === k ? 'on' : ''}"></i>`).join('')}</div>`, `${NEXT(k < 3 ? 'Дальше' : 'К заданиям')}${k ? '<button class="btn alt" id="bk">Назад</button>' : ''}`); bind(); $('#next').onclick = () => { if (k < 3) { k++; show(); } else go(); }; if (k) $('#bk').onclick = () => { k--; show(); }; };
+  const show = () => { stop(); const [html, bind] = pages[k](); shell(2 + k * 2, `${html}<div class="dots" aria-label="Экран ${k + 1} из ${pages.length}">${pages.map((_, j) => `<i class="${j === k ? 'on' : ''}"></i>`).join('')}</div>`, `${NEXT(k < pages.length - 1 ? 'Дальше' : 'К заданиям')}${k ? '<button class="btn alt" id="bk">Назад</button>' : ''}`); bind(); $('#next').onclick = () => { if (k < pages.length - 1) { k++; show(); } else go(); }; if (k) $('#bk').onclick = () => { k--; show(); }; };
   show();
 };
-const vowelGrid = () => `<h3>Любая буква с тремя огласовками</h3><p class="hint">Кари называет букву, огласовку и звук: фатха, касра, дамма.</p><div class="grid28">${LET.map(l => `<button data-g="${l.c}" aria-label="${l.name} с огласовками"><span class="ar">${l.c}</span></button>`).join('')}</div>`;
-const bindGrid = () => $$('[data-g]').forEach(b => b.onclick = () => play(vowUrl(b.dataset.g), b));
+const vowelGrid = kind => { const v = V[{ fatha: 0, kasra: 1, damma: 2 }[kind]]; return `<h3>Послушайте каждый слог</h3><p class="hint">Чтец говорит название буквы, огласовку и сам слог.</p><div class="words big">${C.letters.map(l => `<button class="w ar" data-g="${l.c}">${sylT(l.c, v)}</button>`).join('')}</div>`; };
+const bindGrid = kind => $$('[data-g]').forEach(b => b.onclick = () => play(sylU(LET.find(l => l.c === b.dataset.g).c, V[{ fatha: 0, kasra: 1, damma: 2 }[kind]]), b));
 const introReading = (r, go) => {
-  const ws = r.kind === 'al' ? [...AL.filter(w => w.moon).slice(0, 3), ...AL.filter(w => !w.moon).slice(0, 3)] : r.words ? D.drills[r.words].slice(0, 6) : [];
-  shell(4, `<h2>${r.name}</h2><div class="text">${r.text.map(t => `<p>${t}</p>`).join('')}</div>
+  const ap = r.kind === 'al' ? alPool() : [], ws = r.kind === 'al' ? [...ap.filter(w => w.moon).slice(0, 3), ...ap.filter(w => !w.moon).slice(0, 3)] : r.kind === 'signs' ? mix(C.lex.filter(w => w.n.includes('sig') && w.len < 6)).slice(0, 6) : FEAT[r.kind] ? mix(feat(r).filter(w => w.len < 6)).slice(0, 6) : [];
+  shell(4, `<h2>${r.name}</h2><div class="text">${r.text.map(t => `<p>${ara(t)}</p>`).join('')}</div>
     ${r.ex.length ? `<div class="ex">${r.ex.map(e => `<div><span class="ar">${e[0]}</span>${e[1]}</div>`).join('')}</div>` : ''}
-    ${r.signs ? `<div class="signs">${r.signs.map(s => `<div><span class="ar">${s[0]}</span><span>${s[1]}</span></div>`).join('')}</div>` : ''}
+    ${r.signs ? `<div class="signs">${r.signs.map(s => `<div><span class="ar">${s[0]}</span><span>${ara(s[1])}</span></div>`).join('')}</div>` : ''}
     ${r.rules ? r.rules.map(x => `<div class="rule"><b>${x[0]}</b><span class="ar">${[...x[1]].join(' ')}</span>${x[2]}</div>`).join('') : ''}
-    ${ws.length ? `<p class="hint">Прочитайте слово сами, потом нажмите и сверьтесь с чтецом.</p>${wordBtns(ws)}` : ''}${['fatha', 'kasra', 'damma'].includes(r.kind) ? vowelGrid() : ''}`, NEXT('К заданиям'));
-  bindWords(); bindGrid(); $('#next').onclick = go;
+    ${ws.length ? `<p class="hint">Прочитайте слово сами, потом нажмите и сверьтесь с чтецом.</p>${wordBtns(ws)}` : ''}${['fatha', 'kasra', 'damma'].includes(r.kind) ? vowelGrid(r.kind) : ''}`, NEXT('К заданиям'));
+  bindWords(); bindGrid(r.kind); $('#next').onclick = go;
 };
 
+const SK = { hear: 'Слух', same: 'Слух', which: 'Слух', match: 'Слух', pick: 'Внимание', grid: 'Внимание', sort: 'Внимание', tap: 'Правило', rule: 'Правило', trace: 'Письмо', mix: 'Письмо', build: 'Письмо', miss: 'Письмо', haraka: 'Письмо', self: 'Чтение', row: 'Чтение', flip: 'Память', flash: 'Память', order: 'Память', pairs: 'Память' };
+const SI = { 'Слух': '<path d="M7 9a5 5 0 0 1 10 0c0 4-4 4-4 8a3 3 0 0 1-5 2M10 9a2 2 0 0 1 4 0"/>', 'Внимание': '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/>', 'Правило': '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>', 'Письмо': '<path d="M4 20l1-4L16 5l3 3L8 19z"/>', 'Чтение': '<path d="M12 7c-2-1.5-5-2-8-2v13c3 0 6 .5 8 2 2-1.5 5-2 8-2V5c-3 0-6 .5-8 2zM12 7v13"/>', 'Память': '<rect x="4" y="7" width="10" height="13" rx="2"/><path d="M9 4h9a2 2 0 0 1 2 2v11"/>' };
+const chip = t => { const n = t.rl || (t.rule && ['pick', 'pairs', 'same'].includes(t.h)) ? 'Правило' : SK[t.h] || 'Внимание'; return `<span class="chip c${Object.keys(SI).indexOf(n)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SI[n]}</svg>${n}</span>`; };
+// подсказка: показывает букву, огласовки или правило, о которых идёт речь
+const helpHtml = t => { const l = t.l && LET.find(x => x.c === t.l), v = V.filter(x => C && C.has.has(x[2])); return `<h2>Подсказка</h2>${t.h && HOWTO[t.h] ? `<p>${HOWTO[t.h]}</p>` : ''}${l && !['hear', 'which', 'same', 'flash'].includes(t.h) ? `<div class="sheethead"><span class="ar">${l.c}</span><h2>${l.name}</h2></div><p>${LOOK[l.c][0].toUpperCase() + LOOK[l.c].slice(1)}.</p>${formsOf(l.c)}` : ''}${['hear', 'which', 'same'].includes(t.h) && C && !t.w1 ? `<h3>Послушайте для сравнения</h3><div class="alike">${(t.opts || []).map(o => o.c).filter(Boolean).concat(t.opts?.some(o => o.c) ? [] : [t.l]).filter((c, i, a) => c && a.indexOf(c) === i).map(c => `<button class="al" data-n="${c}"><span class="ar">${c}</span>${nameOf[c]}</button>`).join('')}</div>` : ''}${(t.v || t.w1) && v.length ? `<h3>Огласовки</h3><div class="signs">${v.map(x => `<div><span class="ar">ـ${x[0]}</span><span>${x[3]}: короткое «${x[1]}»</span></div>`).join('')}${C.has.has('sk') ? '<div><span class="ar">ـْ</span><span>сукун: без гласной</span></div>' : ''}</div>` : ''}${t.rule ? t.rule.text.map(x => `<p>${ara(x)}</p>`).join('') : ''}<button class="btn" id="shut">Вернуться к заданию</button>`; };
 const KIND = {
+  sort: { html: t => `<div class="${t.rl ? 'phrase' : 'glyph ar'}" id="sb">${t.items[0].t}</div><p class="hint" id="sn">1 из ${t.items.length}</p><div class="bins">${t.bins.map(([c, n]) => `<button class="opt${t.rl ? ' rl' : ''}" data-b="${c}">${t.rl ? '' : `<span class="ar">${c}</span>`}${n}</button>`).join('')}</div>`, bind: (t, end) => { let k = 0, slip = 0; $$('[data-b]').forEach(b => b.onclick = () => { if (b.dataset.b !== t.items[k].c) { slip++; b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 450); return; } b.classList.add('good'); setTimeout(() => b.classList.remove('good'), 220); if (++k === t.items.length) { $$('[data-b]').forEach(x => x.disabled = true); return end(slip < 2); } $('#sb').innerHTML = dsp(t.items[k].t); $('#sn').textContent = `${k + 1} из ${t.items.length}`; }); } },
+  which: { html: t => `<div class="ears">${t.items.map((x, i) => `<button class="opt snd" data-e="${i}" aria-label="Голос ${i + 1}">${EAR}<b>${i + 1}</b></button>`).join('')}</div><button class="t main" id="chs" disabled>Выбрать</button>`, bind: (t, end) => { let a = -1; $$('[data-e]').forEach(b => b.onclick = () => { if ($('#chs').dataset.off) return play(t.items[b.dataset.e].url); a = +b.dataset.e; $$('[data-e]').forEach(x => x.classList.toggle('sel', x === b)); $('#chs').disabled = false; play(t.items[a].url); }); $('#chs').onclick = e => { e.currentTarget.dataset.off = 1; e.currentTarget.disabled = true; $$('[data-e]').forEach((x, i) => { x.classList.remove('sel'); if (t.items[i].ok) x.classList.add('good'); else if (i === a) x.classList.add('wrong'); }); end(!!t.items[a].ok); }; }, skip: true },
+  flash: { html: t => `<div class="glyph ar" id="fl">${t.show}</div><div class="opts" id="fo" hidden>${t.opts.map((o, i) => `<button class="opt ar" data-i="${i}">${o.t}</button>`).join('')}</div>`, bind: () => { const g = $('#fl'); setTimeout(() => { if (!g.isConnected) return; g.textContent = '?'; g.classList.add('q'); $('#fo').hidden = false; }, 2000); }, own: true },
+  row: { html: t => `<div class="rowr">${t.items.map((x, i) => `<button class="opt ar" data-r2="${i}">${x.t}<small></small></button>`).join('')}</div><button class="t main" id="chk">Показать ответы</button><p class="hint" id="rh" hidden>Нажимайте на каждый, чтобы услышать, и сравните со своим чтением.</p><div class="opts two" hidden id="self"><button class="opt" data-r="1">Всё верно</button><button class="opt" data-r="0">Ещё потренирую</button></div>`, bind: (t, end) => { const open = () => { $$('[data-r2] small').forEach((x, i) => x.textContent = t.items[i].n); $('#self').hidden = false; $('#chk').hidden = true; $('#rh').hidden = false; }; $('#chk').onclick = open; $$('[data-r2]').forEach(b => b.onclick = () => { if (!$('#chk').hidden) return toast('Сначала прочитайте весь ряд сами.'); play(t.items[b.dataset.r2].u, b); }); $$('[data-r]').forEach(b => b.onclick = () => end(true, false, b.dataset.r === '0')); } },
+  mix: { html: t => `<div class="glyph ar" id="mx">◌</div><div class="tiles">${t.ls.map(c => `<button class="opt ar" data-m="${c}">${c}</button>`).join('')}</div><div class="tiles">${t.vs.map(([m, n]) => `<button class="opt ar" data-h="${m}" aria-label="${n}">ـ${m}</button>`).join('')}</div>`, bind: (t, end) => { let c = '', m = ''; const go = () => { $('#mx').textContent = (c || '◌') + m; if (!c || !m) return; const ok = c === t.right[0] && m === t.right[1]; $$('[data-m],[data-h]').forEach(x => { x.disabled = true; if (x.dataset.m === t.right[0] || x.dataset.h === t.right[1]) x.classList.add('good'); else if (x.classList.contains('sel')) x.classList.add('wrong'); }); play(t.url0); end(ok); }; $$('[data-m]').forEach(b => b.onclick = () => { c = b.dataset.m; $$('[data-m]').forEach(x => x.classList.toggle('sel', x === b)); go(); }); $$('[data-h]').forEach(b => b.onclick = () => { m = b.dataset.h; $$('[data-h]').forEach(x => x.classList.toggle('sel', x === b)); go(); }); } },
   grid: { html: t => `<div class="gridt">${t.cells.map((c, i) => `<button class="opt ar" data-c="${i}">${c.t}</button>`).join('')}</div>`, bind: (t, end) => { let left = t.cells.filter(c => c.ok).length, slip = 0; $$('[data-c]').forEach(b => b.onclick = () => { if (t.cells[b.dataset.c].ok) { b.classList.add('good'); b.disabled = true; if (!--left) { $$('[data-c]').forEach(x => x.disabled = true); end(slip < 2); } } else { slip++; b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 450); } }); } },
   order: { html: t => `<div class="row4 ar" aria-hidden="true">${t.items.map(() => '<span></span>').join('')}</div><div class="tiles">${mix(t.items).map(c => `<button class="opt ar" data-o="${c}">${c}</button>`).join('')}</div>`, bind: (t, end) => { let k = 0, slip = 0; const box = $$('.row4 span'); $$('[data-o]').forEach(b => b.onclick = () => { if (b.dataset.o === t.items[k]) { box[k].textContent = b.dataset.o; box[k].className = 'fill'; b.disabled = true; play(nameUrl(b.dataset.o)); if (++k === t.items.length) end(slip < 2); } else { slip++; b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 450); } }); } },
   flip: { html: t => `<div class="flips">${t.cards.map((c, i) => `<button class="card" data-f="${i}" aria-label="Закрытая карточка"><span class="${c.ar ? 'ar' : ''}">${c.t}</span></button>`).join('')}</div>`, bind: (t, end) => { let a = null, lock = false, left = t.cards.length / 2; const show = (b, on) => { b.classList.toggle('up', on); b.setAttribute('aria-label', on ? t.cards[b.dataset.f].t : 'Закрытая карточка'); }; $$('[data-f]').forEach(b => b.onclick = () => { if (lock || b === a || b.classList.contains('done')) return; show(b, true); const c = t.cards[b.dataset.f]; if (c.ar) play(nameUrl(c.k)); if (!a) { a = b; return; } const p = a; a = null; if (t.cards[p.dataset.f].k === c.k) { [p, b].forEach(x => x.classList.add('done')); if (!--left) end(true); } else { lock = true; setTimeout(() => { show(p, false); show(b, false); lock = false; }, 900); } }); } },
   match: { html: t => `<div class="pairs"><div>${mix(t.ws).map(w => `<button class="opt snd" data-a="${w.k}" aria-label="Послушать слово">${EAR}</button>`).join('')}</div><div>${mix(t.ws).map(w => `<button class="opt ar" data-b="${w.k}">${w.t}</button>`).join('')}</div></div>`, bind: (t, end) => { let a = null, left = t.ws.length, slip = 0; $$('[data-a]').forEach(e => e.onclick = () => { $$('[data-a]').forEach(x => x.classList.remove('sel')); a = e; e.classList.add('sel'); play(wordUrl(e.dataset.a)); }); $$('[data-b]').forEach(e => e.onclick = () => { if (!a) return toast('Сначала нажмите на звук слева.'); if (a.dataset.a === e.dataset.b) { [a, e].forEach(x => { x.classList.remove('sel'); x.classList.add('good', 'gone'); x.disabled = true; }); a = null; if (!--left) end(slip < 2); } else { slip++; e.classList.add('wrong'); setTimeout(() => e.classList.remove('wrong'), 450); } }); }, skip: true },
-  read: { html: t => `<div class="glyph ar rd">${t.w.t}</div><button class="t main" id="chk">Проверить себя</button><div class="opts two" hidden id="self"><button class="opt" data-r="1">Получилось</button><button class="opt" data-r="0">Ещё потренирую</button></div>`, bind: (t, end) => { $('#chk').onclick = e => { play(wordUrl(t.w.k), e.currentTarget); $('#self').hidden = false; e.currentTarget.textContent = 'Послушать ещё раз'; }; $$('[data-r]').forEach(b => b.onclick = () => end(true, false, b.dataset.r === '0')); } },
-  tap: { html: t => `<div class="taps">${t.ws.map((w, i) => `<button class="opt qr" data-w="${i}">${w}</button>`).join('')}</div><p class="hint">${t.from}</p>`, bind: (t, end) => { $$('[data-w]').forEach(b => b.onclick = () => { const ok = +b.dataset.w === t.hit; $$('[data-w]').forEach((x, i) => { x.disabled = true; x.innerHTML = t.html1[i]; if (i === t.hit) x.classList.add('good'); }); if (!ok) b.classList.add('wrong'); end(ok); }); } },
+  read: { html: t => `<div class="glyph ar rd${t.w.small ? ' sm' : ''}">${t.w.t}</div><button class="t main" id="chk">Проверить себя</button><div class="opts two" hidden id="self"><button class="opt" data-r="1">Получилось</button><button class="opt" data-r="0">Ещё потренирую</button></div>`, bind: (t, end) => { $('#chk').onclick = e => { play(t.w.u, e.currentTarget); $('#self').hidden = false; e.currentTarget.textContent = 'Послушать ещё раз'; }; $$('[data-r]').forEach(b => b.onclick = () => end(true, false, b.dataset.r === '0')); } },
+  tap: { html: t => `<div class="taps">${t.ws.map((w, i) => `<button class="opt qr" data-w="${i}">${w}</button>`).join('')}</div><p class="hint">${t.from}</p>`, bind: (t, end) => { $$('[data-w]').forEach(b => b.onclick = () => { const ok = +b.dataset.w === t.hit; $$('[data-w]').forEach((x, i) => { x.disabled = true; x.innerHTML = dsp(t.html1[i]); if (i === t.hit) x.classList.add('good'); }); if (!ok) b.classList.add('wrong'); end(ok); }); } },
   trace: { html: () => '<div class="pad"><canvas width="560" height="560" id="cv" aria-label="Поле для обводки буквы"></canvas></div><div class="words"><button class="t" id="clr">Стереть</button><button class="t main" id="okk">Готово</button></div><button class="link" id="pass">Пропустить</button>', bind: (t, end) => {
     const cv = $('#cv'), g = cv.getContext('2d', { willReadFrequently: true }), N = 560, css = getComputedStyle(document.documentElement), ink = document.createElement('canvas'), k = ink.getContext('2d', { willReadFrequently: true }), mk = document.createElement('canvas'), m = mk.getContext('2d', { willReadFrequently: true }); ink.width = ink.height = mk.width = mk.height = N; let mask = null, last = null, used = false;
     const draw = () => { g.clearRect(0, 0, N, N); g.globalAlpha = .22; g.drawImage(mk, 0, 0); g.globalAlpha = 1; g.drawImage(ink, 0, 0); };
@@ -347,35 +408,38 @@ const KIND = {
 };
 const PRAISE = ['Верно', 'Правильно', 'Так и есть', 'Отлично', 'Точно', 'Хорошо'];
 const run = (tasks, done) => {
-  const queue = [...tasks], total = tasks.length; let passed = 0, errors = 0; const bySrc = {};
+  const queue = tasks.filter(Boolean), total = queue.length; let passed = 0, errors = 0; const bySrc = {};
   const step = () => {
     stop(); const t = queue.shift(); if (!t) return done(errors, bySrc);
     let over = false, slipped = false;
     const finish = (ok, skip, later) => {
       if (over) return; over = true;
-      if (later) { queue.push({ ...t, again: true }); } else if (skip) passed++; else if (ok) { passed++; if (t.l && S.err[t.l] && !t.again) S.err[t.l]--; }
-      else { errors++; if (t.src) bySrc[t.src] = 1; if (t.l) S.err[t.l] = Math.min(9, (S.err[t.l] || 0) + 2); queue.push({ ...t, again: true, opts: t.opts && (t.keep ? t.opts : mix(t.opts)) }); }
+      const redo = () => { const n = !t.again && t.re && t.re(); return n ? { ...n, src: t.src, re: t.re, again: true } : { ...t, again: true, opts: t.opts && (t.keep ? t.opts : mix(t.opts)) }; };
+      if (later) queue.push(redo()); else if (skip) passed++; else if (ok) { passed++; if (t.l && S.err[t.l] && !t.again) S.err[t.l]--; }
+      else { errors++; if (t.src) bySrc[t.src] = 1; if (t.l) S.err[t.l] = Math.min(9, (S.err[t.l] || 0) + 2); queue.push(redo()); }
       save(); $('.bar i').style.width = passed / total * 100 + '%';
       if (!skip) ding(ok); $('.under').classList.add(later || skip ? 'st-skip' : ok ? 'st-ok' : 'st-no');
-      const m = $('#msg'); m.className = ok ? 'good' : 'wrong'; m.textContent = later ? 'Хорошо, вернёмся к этому слову в конце' : skip ? 'Пропущено' : ok ? one(PRAISE) + (t.tell && ok ? '. ' + t.tell : '') : 'Пока нет. ' + t.tell + '. Повторим в конце.';
+      const m = $('#msg'); m.className = ok ? 'good' : 'wrong'; m.textContent = later ? 'Хорошо, вернёмся к этому слову в конце' : skip ? 'Пропущено' : ok ? one(PRAISE) + (t.tell && ok ? '. ' + t.tell : '') : 'Пока нет. ' + t.tell + '. Повторим в конце.'; m.textContent = dsp(m.textContent);
+      const pc = !ok && !skip && t.l && finish.pick; if (pc && pc !== t.l && LOOK[pc]) { const y = document.createElement('small'); y.textContent = `«${nameOf[t.l]}»: ${LOOK[t.l]}. «${nameOf[pc]}»: ${LOOK[pc]}.`; m.append(y); }
       if (!skip && !later && (t.say || t.sayRight)) play(t.say || wordUrl(t.sayRight));
       const n = $('#next'); n.hidden = false; n.focus({ preventScroll: true });
     };
     const src = t.url || (t.audio && wordUrl(t.audio)), sound = src ? `<button class="ear" id="ear" aria-label="Послушать ещё раз">${EAR}</button>` : '';
     let inner = t.html || ''; const K = KIND[t.kind]; if (K) inner = K.html(t); window.ALIF && (window.ALIF.now = t);
-    if (t.opts) inner += `<div class="opts">${t.opts.map((o, i) => `<button class="opt${t.ar ? ' ar' : ''}" data-i="${i}">${o.t}</button>`).join('')}</div>`;
+    if (t.opts && !K?.own) inner += `<div class="opts">${t.opts.map((o, i) => `<button class="opt${t.ar ? ' ar' : ''}" data-i="${i}">${o.t}</button>`).join('')}</div>`;
     if (t.build) {
-      const right = parts(t.build), extra = mix(WORDS.flatMap(w => parts(w.t)).filter(p => !right.includes(p))).slice(0, right.length > 3 ? 1 : 2);
+      const right = parts(t.build), extra = t.extra || [];
       inner = `${t.model ? `<div class="ar" style="font-size:52px">${t.model}</div>` : ''}<button class="slot ar" id="slot" aria-label="Собранное слово, нажмите, чтобы убрать последнюю букву"></button><div class="tiles">${mix([...right, ...extra]).map(p => `<button class="opt ar" data-p="${p}">${p}</button>`).join('')}</div>`;
     }
-    if (t.pairs) inner = `<div class="pairs"><div>${mix(t.pairs).map(p => `<button class="opt ar" data-a="${p[0]}">${p[0]}</button>`).join('')}</div><div>${mix(t.pairs).map(p => `<button class="opt" data-b="${p[0]}">${p[1]}</button>`).join('')}</div></div>`;
-    shell(passed / total * 100, `<h2>${t.q}</h2>${t.hint ? `<p class="hint">${t.hint}</p>` : ''}${t.big ? t.phrase ? `<div class="phrase">${t.big}</div><p class="hint">${t.from}</p>` : `<div class="glyph ar"${bare(t.big).length > 3 ? ' style="font-size:76px"' : ''}>${t.big}</div>` : ''}${sound}${inner}${src || K?.skip ? '<button class="link" id="skip">Не могу слушать, пропустить</button>' : ''}`, `<p id="msg" role="status"></p><button class="btn" id="next" hidden>Дальше</button>`);
-    $('#next').onclick = step;
+    if (t.pairs) inner = `<div class="pairs"><div>${mix(t.pairs).map(p => `<button class="opt${t.txt ? '' : ' ar'}${t.rl ? ' qr' : ''}" data-a="${p[0]}">${p[2] || p[0]}</button>`).join('')}</div><div>${mix(t.pairs).map(p => `<button class="opt" data-b="${p[0]}">${p[1]}</button>`).join('')}</div></div>`;
+    const nk = t.h && HOWTO[t.h] && !S.met[t.h]; if (nk) S.met[t.h] = 1;
+    shell(passed / total * 100, `${chip(t)}<h2>${t.q}</h2>${nk ? `<p class="coach"><b>Новый вид задания.</b> ${HOWTO[t.h]}</p>` : ''}${t.hint ? `<p class="hint">${t.hint}</p>` : ''}${t.big ? t.phrase ? `<div class="phrase">${t.big}</div><p class="hint">${t.from}</p>` : `<div class="glyph ar"${bare(t.big).length > 3 ? ' style="font-size:76px"' : ''}>${t.big}</div>` : ''}${sound}${inner}${src || K?.skip ? '<button class="link" id="skip">Не могу слушать, пропустить</button>' : ''}`, `<p id="msg" role="status"></p><button class="btn" id="next" hidden>Дальше</button>`);
+    $('#next').onclick = step; const hb = $('#hlp'); hb.hidden = false; hb.onclick = () => { const d = $('#hsheet'); d.innerHTML = dsp(helpHtml(t)); $('#shut').onclick = () => d.close(); d.onclick = e => { if (e.target === d) d.close(); }; $$('[data-n]', d).forEach(b => b.onclick = () => play(nameUrl(b.dataset.n), b)); d.showModal(); };
     if (src) { const e = $('#ear'), p = () => play(src, e); e.onclick = p; p(); } if ($('#skip')) $('#skip').onclick = () => finish(true, true); if (K) K.bind(t, finish);
     if (t.opts) $$('[data-i]').forEach(b => b.onclick = () => {
       if (over) return; const ok = !!t.opts[b.dataset.i].ok;
       $$('[data-i]').forEach(x => { x.disabled = true; if (t.opts[x.dataset.i].ok) x.classList.add('good'); }); if (!ok) b.classList.add('wrong');
-      finish(ok);
+      finish.pick = t.opts[b.dataset.i].c; finish(ok);
     });
     if (t.build) {
       const got = [], slot = $('#slot'), draw = () => slot.textContent = got.map(g => g.dataset.p).join('');
@@ -410,26 +474,32 @@ const after = id => { const i = LEVELS.findIndex(l => l.id === id); return id &&
 const stageEnd = id => { const nx = after(id), me = LEVELS.find(l => l.id === id); return nx && me && nx.w !== me.w ? `<p class="hint">Ступень «${STAGES[me.w - 1].t}» закончена. Впереди «${STAGES[nx.w - 1].t}».</p>` : ''; };
 const nextBtn = id => { const nx = after(id); return NEXT(nx ? 'Дальше: ' + nx.title : location.hash.startsWith('#game') ? 'К играм' : 'На главную'); };
 const bindNext = id => { const nx = after(id); $('#next').onclick = () => location.hash = nx ? nx.id : location.hash.startsWith('#game') ? 'review' : 'map'; };
-const introText = (h, text, more, go) => { shell(4, `<h2>${h}</h2><div class="text">${text.map(t => `<p>${t}</p>`).join('')}</div>${more}`, NEXT('К заданиям')); $('#next').onclick = go; $$('[data-u]').forEach(b => b.onclick = () => play(b.dataset.u, b)); };
+const introText = (h, text, more, go) => { shell(4, `<h2>${h}</h2><div class="text">${text.map(t => `<p>${ara(t)}</p>`).join('')}</div>${more}`, NEXT('К заданиям')); $('#next').onclick = go; $$('[data-u]').forEach(b => b.onclick = () => play(b.dataset.u, b)); };
 const introRule = (r, go) => {
   let more = '';
   if (r.signs) more = `<div class="signs">${r.signs.map(s => `<div><span class="ar">${s[0]}</span><span>${s[1]}</span></div>`).join('')}</div>`;
   else if (r.heads) more = `<div class="words">${COURSE.heads.map(h => `<button class="w ar" data-u="${wordUrl(wkey(h[0], h[1], 0))}" aria-label="${say14(h)}">${ayahWords(h[0], h[1])[0].replace(/ .*/, '')}</button>`).join('')}</div>`;
-  else if (r === SPECIAL) more = `<div class="places">${r.places.map(([s, a, k, d]) => `<button data-u="${ayahUrl(s, a)}"><b>${k}</b><span>${d}</span><small>Сура ${SURAHS[s - 1][0]}, аят ${a}. Послушать</small></button>`).join('')}</div>`;
+  else if (r === SPECIAL) more = `<div class="places">${r.places.map(([s, a, k, d]) => `<button data-u="${ayahUrl(s, a)}"><b>${k}</b><span>${ara(d)}</span><small>Сура ${SURAHS[s - 1][0]}, аят ${a}. Послушать</small></button>`).join('')}</div>`;
   else if (r === SILENT) more = `<div class="words">${silentTasks().slice(0, 6).map(t => `<button class="w qr" data-u="${t.say}">${t.big}</button>`).join('')}</div>`;
   else more = r.sets.slice(0, r.id === 't3' ? 1 : 9).map(set => `<div class="cases">${[...new Set(setPool(set).map(e => e[3]))].map(k => { const ex = setPool(set).filter(e => e[3] === k).slice(0, 2); return `<div><b>${set.show?.[k] || set.o[k]}</b>${ex.map(e => { const t = ruleTask(set, e), exact = ['noon', 'meem', 'madd'].includes(set.src); return `<button class="w qr${exact ? ' plain' : ''}" data-u="${t.say}" aria-label="Слушать пример">${exact ? tint(ayahWords(e[0], e[1])).slice(e[2], e[2] + (set.pair || set.pairIf === k ? 2 : 1)).join(' ') : t.big}</button>`; }).join('')}</div>`; }).join('')}</div>`).join('') + '<p class="hint">Нажмите на пример и послушайте. Правила на стыке слов звучат в целом аяте.</p>';
   introText(r.name, r.text, more, go);
 };
-const tasksOf = l => l.kind === 'letter' ? letterTasks(l.i) : l.kind === 'pairs' ? pairTasks(l.d) : l.kind === 'join' ? joinTasks(l.j) : l.rule ? ruleTasks(l.rule) : l.words ? wordTasks(l.words) : l.mix ? mixTasks() : l.kind === 'gate' ? reviewTasks(LET.slice(l.from, l.to), LET.slice(0, l.to), 8) : l.r ? (l.r.kind === 'tajwid' ? [...readingTasks(l.r), qalTask(), qalTask(), ...tapTasks(['ql'], 3)] : readingTasks(l.r)) : [];
-const introPairs = (d, go) => { shell(4, `<h2>${d.name}</h2><div class="text">${d.text.map(t => `<p>${t}</p>`).join('')}</div><div class="mouths n${d.set.length}">${[...d.set].map(c => `<button data-n="${c}" aria-label="Послушать: ${nameOf[c]}"><b><span class="ar">${c}</span>${nameOf[c]}</b>${MOUTH(c, { label: false })}</button>`).join('')}</div><p class="hint">Нажимайте на рисунки по очереди и слушайте разницу.</p>`, NEXT('К заданиям')); $$('[data-n]').forEach(b => b.onclick = () => play(nameUrl(b.dataset.n), b)); $('#next').onclick = go; };
+const startTasks = () => [{ h: 'pick', q: 'С какой стороны начинают читать строку?', keep: true, opts: [{ t: 'Справа', ok: true }, { t: 'Слева' }], tell: 'По-арабски читают справа налево' }, { h: 'pick', q: 'Как пишут короткие гласные?', keep: true, opts: [{ t: 'Маленькими значками', ok: true }, { t: 'Большими буквами' }], tell: 'Значки стоят над буквой или под ней' }, { h: 'pick', q: 'Одна и та же буква в начале и в конце слова...', keep: true, opts: [{ t: 'выглядит немного по-разному', ok: true }, { t: 'всегда одинаковая' }], tell: 'Вид зависит от места в слове' }, { h: 'pick', q: 'Что делать, если забыли букву?', keep: true, opts: [{ t: 'Нажать «Подсказка»', ok: true }, { t: 'Угадывать' }], tell: 'Подсказка всегда вверху справа' }];
+// одинаковые виды не стоят подряд
+const apart = ts => { const q = [...ts], out = []; while (q.length) { const c = {}; q.forEach(t => c[t.h] = (c[t.h] || 0) + 1); const top = Object.keys(c).sort((a, b) => c[b] - c[a])[0], last = out.at(-1)?.h; let i = c[top] > q.length / 2 && top !== last ? q.findIndex(t => t.h === top) : q.findIndex(t => t.h !== last); if (i < 0) i = 0; out.push(q.splice(i, 1)[0]); } return out; };
+const tasksOf = l => { C = ctxAt(l); let t = rawTasks(l).filter(Boolean); t.forEach(x => { x.h ||= x.url ? 'hear' : 'rule'; }); if (l.kind !== 'start') t = apart(t); if (l.rule || l.r) { const src = l.rule?.text ? l.rule : l.r; if (src && (l.rule || l.r.kind === 'tajwid' || ['signs', 'al'].includes(l.r.kind))) t.forEach(x => { x.rule = src; }); } return t; };
+const rawTasks = l => l.kind === 'start' ? startTasks() : l.syl ? compose([], [() => readSyl('fatha'), () => readSyl('kasra'), () => readSyl('damma'), () => findSyl(one(['fatha', 'kasra', 'damma'])), ...sylC(one(C.letters), C.letters), ...sylC(one(C.letters), C.letters)], 14) : l.kind === 'letter' ? letterTasks(l.i) : l.kind === 'pairs' ? pairTasks(l.d) : l.kind === 'join' ? joinTasks(l.j) : l.rule ? ruleTasks(l.rule) : l.words ? wordTasks(l.words) : l.mix ? mixTasks() : l.kind === 'gate' ? reviewTasks(LET.slice(l.from, l.to), C.letters, 14) : l.r ? (l.r.kind === 'tajwid' ? compose(readingTasks(l.r), [qalTask, () => tapTasks(['ql'], 1)[0], () => ({ h: 'sort', kind: 'sort', rl: 1, q: 'Твёрдая это буква или обычная?', bins: [['1', 'Твёрдая'], ['0', 'Обычная']], items: mix([...mix([...'خصضغطقظ']).slice(0, 3).map(c => ({ t: c, c: '1' })), ...mix([...'بتثدذسكهيش']).slice(0, 3).map(c => ({ t: c, c: '0' }))]), tell: 'Твёрдые: خ ص ض غ ط ق ظ' }), () => { const g = mix(['خصضغطقظ', 'قطبجد', 'نم']), n = { 'خصضغطقظ': 'Всегда твёрдые', 'قطبجد': 'Калькаля', 'نم': 'Гунна' }; return { h: 'pairs', q: 'Соедините буквы и правило', pairs: g.map(x => [lone(x), n[x]]), tell: 'Все пары верны' }; }], 13) : readingTasks(l.r)) : [];
+const introPairs = (d, go) => { shell(4, `<h2>${d.name}</h2><div class="text">${d.text.map(t => `<p>${ara(t)}</p>`).join('')}</div><div class="mouths n${d.set.length}">${[...d.set].map(c => `<button data-n="${c}" aria-label="Послушать: ${nameOf[c]}"><b><span class="ar">${c}</span>${nameOf[c]}</b>${MOUTH(c, { label: false })}</button>`).join('')}</div><p class="hint">Нажимайте на рисунки по очереди и слушайте разницу.</p>`, NEXT('К заданиям')); $$('[data-n]').forEach(b => b.onclick = () => play(nameUrl(b.dataset.n), b)); $('#next').onclick = go; };
 const ISTI = 'أَعُوذُ بِٱللَّهِ مِنَ ٱلشَّيْطَـٰنِ ٱلرَّجِيمِ', AUDHU = ['https://everyayah.com/data/Husary_128kbps/audhubillah.mp3', 'https://everyayah.com/data/Alafasy_128kbps/audhubillah.mp3'];
 const viewBefore = l => { const [a, b, ...c] = BEFORE.text; shell(4, `<h2>${BEFORE.name}</h2><div class="text"><p>${a}</p><p>${b}</p></div><button class="w qr wide" data-u="0">${ISTI}</button><div class="text"><p>${c[0]}</p></div><button class="w qr wide" data-u="1">${D.surahs[0].ayahs[0].map(w => w.t).join(' ')}</button><div class="text">${c.slice(1).map(t => `<p>${t}</p>`).join('')}</div>`, NEXT('Понятно, дальше')); $$('[data-u]').forEach(x => x.onclick = () => play(x.dataset.u === '0' ? AUDHU : ayahUrl(1, 1), x)); $('#next').onclick = () => { S.steps[l.id] = 1; today(); save(); location.hash = after(l.id).id; }; };
+const introStart = go => { let k = 0; const PIC = { dir: '<div class="pic"><svg viewBox="0 0 300 120" aria-hidden="true"><g fill="currentColor" opacity=".28"><rect x="40" y="24" width="220" height="14" rx="7"/><rect x="90" y="54" width="170" height="14" rx="7"/><rect x="60" y="84" width="200" height="14" rx="7"/></g><path class="arr" d="M262 31H52M66 17L50 31l16 14"/></svg></div>', marks: '<div class="pic"><svg viewBox="0 0 300 120" aria-hidden="true"><rect x="110" y="46" width="80" height="32" rx="12" fill="currentColor" opacity=".28"/><path class="arr" d="M138 30l24-10"/><path class="arr" d="M138 104l24-10"/></svg><p>Прямоугольник — буква. Чёрточки сверху и снизу — гласные.</p></div>', join: '<div class="pic three3"><span>отдельно</span><span>в начале</span><span>в середине</span><span>в конце</span></div>', help: '' }; const show = () => { const x = START[k]; shell(2 + k * 2, `<h2>${x.h}</h2>${PIC[x.pic]}<div class="text">${x.t.map(t => `<p>${t}</p>`).join('')}</div><div class="dots">${START.map((_, j) => `<i class="${j === k ? 'on' : ''}"></i>`).join('')}</div>`, `${NEXT(k < 3 ? 'Дальше' : 'Проверить себя')}${k ? '<button class="btn alt" id="bk">Назад</button>' : ''}`); $('#next').onclick = () => k < 3 ? (k++, show()) : go(); if (k) $('#bk').onclick = () => { k--; show(); }; }; show(); };
 const viewLevel = i => {
-  const l = LEVELS[i], again = () => viewLevel(i), end = e => win(l.title + (l.kind === 'gate' ? '' : ': пройдено'), e, l.id, again), go = () => run(tasksOf(l), end);
-  if (l.kind === 'letter') introLetter(l.i, go);
+  const l = LEVELS[i]; C = ctxAt(l); const again = () => viewLevel(i), end = e => win(l.title + (l.kind === 'gate' ? '' : ': пройдено'), e, l.id, again), go = () => run(tasksOf(l), end);
+  if (l.kind === 'start') introStart(go);
+  else if (l.kind === 'letter') introLetter(l.i, go);
   else if (l.kind === 'pairs') introPairs(l.d, go);
   else if (l.kind === 'join') introText(l.j.name, l.j.text, `<div class="ex">${COURSE.join[l.j.len[0]].slice(0, 3).map(x => `<div><span class="ar">${x[0]}</span><span class="ar" style="font-size:26px">${lone(x[0])}</span></div>`).join('')}</div>`, go);
-  else if (l.words) need(() => introText(l.title, ['Время читать самому. Сначала прочитайте слово вслух, потом сверьтесь с чтецом.', 'Не торопитесь: ведите взгляд справа налево, буква за буквой, и соединяйте слоги.'], `<div class="words">${mix(COURSE.words[l.words]).slice(0, 4).map(([t, s, a, i]) => `<button class="w ar" data-u="${wordUrl(wkey(s, a, i))}">${t}</button>`).join('')}</div>`, go));
+  else if (l.words) (introText(l.title, ['Время читать самому. Сначала прочитайте слово вслух, потом сверьтесь с чтецом.', 'Не торопитесь: ведите взгляд справа налево, буква за буквой, и соединяйте слоги.'], `<div class="words">${tasksOf(l).filter(t => t.kind === 'read').slice(0, 4).map(t => `<button class="w ar" data-u="${t.w.u}">${t.w.t}</button>`).join('')}</div>`, go));
   else if (l.kind === 'before') viewBefore(l);
   else if (l.kind === 'ladder') need(() => viewLadder(l));
   else if (l.rule) need(() => l.rule.exam ? go() : introRule(l.rule, go));
@@ -441,35 +511,48 @@ const viewLevel = i => {
 /* ---------- повторение по дням: чем лучше помнится тема, тем реже она возвращается ---------- */
 const GAPS = [1, 3, 7, 16, 35, 90], plus = n => { const d = new Date(); d.setDate(d.getDate() + n); return day(d); };
 const plan = (id, ok) => { const r = S.rev[id], b = r ? (ok ? Math.min(r.b + 1, GAPS.length - 1) : 0) : 0; S.rev[id] = { b, d: plus(GAPS[b]) }; };
-const canRev = l => done(l.id) && !['gate', 'before', 'ladder'].includes(l.kind);
+const canRev = l => done(l.id) && !['gate', 'before', 'ladder', 'start'].includes(l.kind);
 const due = () => LEVELS.filter(l => canRev(l) && (!S.rev[l.id] || S.rev[l.id].d <= day()));
 const viewReview = () => {
   const d = due(), ls = LEVELS.filter(canRev);
-  if (!ls.length) { app.innerHTML = `<section class="world full w1"><div class="wrap"><h1>Повторение</h1><p class="lead">Здесь появятся пройденные буквы и правила. Пройдите первый урок и возвращайтесь завтра.</p><button class="btn" id="go">К первому уроку</button></div></section>${NAV('review')}`; $('#go').onclick = () => location.hash = 'l0'; return; }
+  if (!ls.length) { app.innerHTML = `<section class="world full w1"><div class="wrap"><h1>Повторение</h1><p class="lead">Здесь появятся пройденные буквы и правила. Пройдите первый урок и возвращайтесь завтра.</p><button class="btn" id="go">К первому уроку</button></div></section>${NAV('review')}`; $('#go').onclick = () => location.hash = goal().hash; return; }
   const soon = ls.map(l => S.rev[l.id]?.d).filter(Boolean).sort()[0];
   app.innerHTML = `<section class="world full w1"><div class="wrap"><h1>Повторение</h1><p class="lead">${d.length ? `На сегодня: ${d.length} ${plural(d.length, 'тема', 'темы', 'тем')}. Одно занятие длится пару минут.` : `На сегодня всё повторено. Следующее повторение ${soon ? new Date(soon + 'T12:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : 'завтра'}.`}</p>
     <div class="ex" style="justify-content:start;margin-top:18px">${d.length ? '<button class="btn" id="due">Повторить сегодняшнее</button>' : ''}<button class="btn alt" id="weak">Потренировать трудные буквы</button></div>
-    <h3>Игры</h3><div class="games">${GAMES.map(([k, t, d, ic]) => `<button data-g="${k}"><span class="gi">${ic}</span><b>${t}</b><small>${k === 'min' && S.best ? `Ваш рекорд: ${S.best}` : d}</small></button>`).join('')}</div>
+    <h3>Игры</h3><div class="games">${ctxDone().letters.length < 4 ? '<p class="lead" style="grid-column:1/-1;margin:0">Игры откроются, когда вы пройдёте первые четыре буквы.</p>' : GAMES.map(([k, t, d, ic]) => `<button data-g="${k}"><span class="gi">${ic}</span><b>${t}</b><small>${k === 'min' && S.best ? `Ваш рекорд: ${S.best}` : k === 'catch' && S.best2 ? `Ваш рекорд: ${S.best2}` : d}</small></button>`).join('')}</div>
     <h3>Что вы уже знаете</h3><div class="known">${ls.map(l => `<button data-lv="${l.id}" class="b${S.rev[l.id]?.b ?? 0}" aria-label="${l.title}"><span class="ar">${l.label}</span><i style="width:${((S.rev[l.id]?.b ?? 0) + 1) / GAPS.length * 100}%"></i></button>`).join('')}</div><p class="hint2">Полоска показывает, насколько прочно запомнилась тема. Нажмите, чтобы открыть урок.</p></div></section>${NAV('review')}`;
   scrollTo({ top: 0, behavior: 'instant' }); $$('[data-lv]').forEach(b => b.onclick = () => location.hash = b.dataset.lv); $$('[data-g]').forEach(b => b.onclick = () => location.hash = 'game-' + b.dataset.g);
-  $('#weak').onclick = () => { const k = known(), w = [...k].sort((a, b) => (S.err[b.c] || 0) - (S.err[a.c] || 0) || Math.random() - .5).slice(0, 6); run(reviewTasks(w, k, 8), e => win('Тренировка закончена', e, null, viewReview)); };
-  if (d.length) $('#due').onclick = () => need(() => { const set = mix(d).slice(0, 6), t = mix(set.flatMap(l => mix(tasksOf(l).filter(x => !x.pairs)).slice(0, 2).map(x => ({ ...x, src: l.id })))); run(t, (e, by) => { set.forEach(l => plan(l.id, !by[l.id])); save(); win('Повторение закончено', e, null, viewReview); }); });
+  $('#weak').onclick = () => { C = ctxDone(); const k = C.letters, w = [...k].sort((a, b) => (S.err[b.c] || 0) - (S.err[a.c] || 0) || Math.random() - .5).slice(0, 6); run(reviewTasks(w, k, 8), e => win('Тренировка закончена', e, null, viewReview)); };
+  if (d.length) $('#due').onclick = () => need(() => { const set = mix(d).slice(0, 6), t = mix(set.flatMap(l => mix(tasksOf(l)).slice(0, 3).map(x => ({ ...x, src: l.id })))); run(t, (e, by) => { set.forEach(l => plan(l.id, !by[l.id])); save(); win('Повторение закончено', e, null, viewReview); }); });
 };
 
 /* ---------- игры: только буквы и слова, без аятов ---------- */
-const GAMES = [['min', 'Минутка', 'Сколько букв узнаете за 60 секунд', '60'], ['flip', 'Память', 'Найдите пары: буква и название', 'ب ب'], ['ear', 'Острый слух', 'Угадайте букву по голосу кари', EAR], ['grid', 'Найди все', 'Одна буква в разных видах', 'ـهـ'], ['trace', 'Обводка', 'Пишите буквы пальцем', 'ع'], ['build', 'Собери слово', 'Из букв складываются слова', 'قُلْ'], ['order', 'Алфавит', 'Расставьте буквы по порядку', 'ا ب ت']];
+const GAMES = [['min', 'Минутка', 'Сколько букв узнаете за 60 секунд', '60'], ['flip', 'Память', 'Найдите пары: буква и название', 'ب ب'], ['ear', 'Острый слух', 'Угадайте букву по голосу кари', EAR], ['grid', 'Найди все', 'Одна буква в разных видах', 'ـبـ'], ['trace', 'Обводка', 'Пишите буквы пальцем', 'ت'], ['build', 'Собери слово', 'Из букв складываются слова', 'ب ا ب'], ['order', 'Алфавит', 'Расставьте буквы по порядку', 'ا ب ت'], ['catch', 'Поймай букву', 'Ловите нужную букву, пока она падает', '↓'], ['syl', 'Слоги', 'Читайте и собирайте слоги', 'а и у']];
 const viewGame = g => {
-  const k = known().length >= 4 ? known() : LET.slice(0, 4), again = () => viewGame(g), end = t => e => win(t, e, null, again), some = n => { const o = []; while (o.length < n) o.push(...mix(k)); return o.slice(0, n); };
+  C = ctxDone(); const k = C.letters; if (k.length < 4) { location.hash = 'review'; return; }
+  const again = () => viewGame(g), end = t => e => win(t, e, null, again), some = n => { const o = []; while (o.length < n) o.push(...mix(k)); return o.slice(0, n); };
+  if (g === 'catch') return catchGame(k);
+  if (g === 'syl') return C.v.length ? run(compose([], [...sylC(one(k), k), ...sylC(one(k), k), () => T.sylRow(k)], 10), end('Слоги: готово')) : (toast('Откроется после урока «Фатха».'), location.hash = 'review');
   if (g === 'min') return minute(k);
   if (g === 'flip') return run([1, 2, 3].map(() => T.flip(mix(k).slice(0, 4))), end('Память: готово'));
   if (g === 'ear') return run(some(10).map((l, i) => i % 3 === 2 ? T.same(l, k) : T.hearName(l, k)), end('Острый слух: готово'));
   if (g === 'grid') return run(some(5).map(l => T.grid(l, k)), end('Найди все: готово'));
-  if (g === 'trace') return run(some(5).map(T.trace), end('Обводка: готово'));
-  if (g === 'build') return run(mix([...k.flatMap(l => D.letters[l.c]), ...(done('r4') ? D.drills.sukun : [])].filter(buildable)).slice(0, 7).map((w, i) => T.build(w, !done('r4') || i % 2 === 0)), end('Собери слово: готово'));
+  if (g === 'trace') return run(some(5).map(l => T.trace(l)), end('Обводка: готово'));
+  if (g === 'build') return C.lex.length > 2 ? run(mix(C.lex.filter(buildable)).slice(0, 7).map((w, i) => T.wBuild(w, i % 2 === 0)).filter(Boolean), end('Собери слово: готово')) : (toast('Откроется, когда вы сможете читать первые слова.'), location.hash = 'review');
   if (g === 'order') return run([4, 4, 5, 5].map(n => T.order(mix(k).slice(0, n).sort((a, b) => LET.indexOf(a) - LET.indexOf(b)))), end('Алфавит: готово'));
   location.hash = 'review';
 };
 let tick = 0;
+const catchGame = k => {
+  let score = 0, miss = 0, life = 3, on = true; const l = one(k), foes = near(l, k, 5).filter(x => x !== l), slow = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1.7 : 1;
+  shell(0, `<div class="mins"><b id="lf">♥♥♥</b><span id="sc">Поймано: 0</span></div><h2>Ловите «${l.name}» <span class="ar">${l.c}</span></h2><div class="sky" id="sky" aria-label="Поле с падающими буквами"></div>`, ''); play(nameUrl(l.c));
+  const sky = $('#sky'), over = () => { on = false; clearInterval(tick); const rec = score > S.best2; if (rec) S.best2 = score; today(); save(); shell(100, `<div class="score">${score}</div><h2>${rec && score ? 'Новый рекорд' : 'Игра закончена'}</h2><p class="hint">Поймано: ${score}. Лучший результат: ${S.best2}.</p>`, `${NEXT('Ещё раз')}<button class="btn alt" id="re">К играм</button>`); $('#next').onclick = () => catchGame(k); $('#re').onclick = () => location.hash = 'review'; };
+  const hurt = () => { life--; ding(false); $('#lf').textContent = '♥'.repeat(Math.max(0, life)); if (life <= 0) over(); };
+  let lane = 0; const drop = () => { if (!sky.isConnected || !on) return clearInterval(tick); const mine = Math.random() < .5, x = mine ? l : one(foes), b = document.createElement('button'); lane = (lane + 1 + rnd(3)) % 4; b.className = 'fall ar'; b.textContent = form(x.c, rnd(4)); b.style.left = lane * 25 + '%'; b.dataset.ok = mine ? 1 : ''; sky.append(b);
+    const a = b.animate([{ transform: 'translateY(-70px)' }, { transform: `translateY(${sky.clientHeight}px)` }], { duration: Math.max(2600, 5600 - score * 110) * slow, easing: 'linear' }); a.onfinish = () => { if (!sky.isConnected) return; const m = mine && !b.dataset.hit; b.remove(); if (m && on) hurt(); };
+    b.onpointerdown = b.onclick = e => { e.preventDefault(); if (b.dataset.hit || !on) return; b.dataset.hit = 1; if (mine) { score++; ding(true); $('#sc').textContent = 'Поймано: ' + score; b.classList.add('good'); } else { miss++; b.classList.add('wrong'); hurt(); } setTimeout(() => b.remove(), 160); }; };
+  clearInterval(tick); drop(); tick = setInterval(drop, 1050 * slow);
+};
 const minute = k => {
   let score = 0, miss = 0; const till = Date.now() + 60000; let bag = [];
   const over = () => { clearInterval(tick); const rec = score > S.best; if (rec) S.best = score; today(); save(); shell(100, `<div class="score">${score}</div><h2>${rec ? 'Новый рекорд' : 'Время вышло'}</h2><p class="hint">Узнано за минуту: ${score} ${plural(score, 'буква', 'буквы', 'букв')}. Ошибок: ${miss}. Лучший результат: ${S.best}.</p>`, `${NEXT('Ещё раз')}<button class="btn alt" id="re">К играм</button>`); $('#next').onclick = () => minute(k); $('#re').onclick = () => location.hash = 'review'; };
@@ -491,7 +574,7 @@ const viewLearn = n => {
     shell((a + k / 4) / all.length * 100, `<p class="hint">Сура ${SURAHS[n - 1][0]}, аят ${a + 1} из ${all.length}</p><h2>${steps[k]}</h2><p class="hint">${tips[k]}</p>${k < 3 ? line : `<div class="slot qr" id="slot"></div><div class="taps">${mix(ws.map((w, j) => [w, j])).map(([w, j]) => `<button class="opt qr" data-j="${j}">${w}</button>`).join('')}</div>`}<div class="words"><button class="t main" id="hear">${k ? 'Сверить с чтецом' : 'Слушать три раза'}</button></div>`, `${NEXT(k < 3 ? 'Дальше' : 'Следующий аят')}${k ? '<button class="btn alt" id="bk">Назад</button>' : ''}`);
     let c = 0; const loop = () => play(url, $('#ay'), () => { if (++c < 3 && $('#hear')) loop(); }); $('#hear').onclick = () => { c = k ? 3 : 0; loop(); }; if (!k) loop();
     $$('.word').forEach(b => b.onclick = () => { b.classList.add('seen'); play(wordUrl(b.dataset.k), b); }); $('#next').onclick = next; if (k) $('#bk').onclick = () => { k--; step(); };
-    if (k === 3) { let i = 0; const nx = $('#next'); nx.disabled = true; $$('[data-j]').forEach(b => b.onclick = () => { if (ws[b.dataset.j] === ws[i]) { i++; b.disabled = true; $('#slot').textContent = ws.slice(0, i).join(' '); if (i === ws.length) { nx.disabled = false; ding(true); play(url); } } else { b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 450); } }); }
+    if (k === 3) { let i = 0; const nx = $('#next'); nx.disabled = true; $$('[data-j]').forEach(b => b.onclick = () => { if (ws[b.dataset.j] === ws[i]) { i++; b.disabled = true; $('#slot').textContent = dsp(ws.slice(0, i).join(' ')); if (i === ws.length) { nx.disabled = false; ding(true); play(url); } } else { b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 450); } }); }
   };
   step();
 };
@@ -501,9 +584,9 @@ const PLACE = [[1, 'Начинаю с нуля', 'Не знаю арабских
 const viewPlace = () => {
   app.innerHTML = `<section class="world full w1"><div class="wrap"><button class="back">Весь путь</button><h1>С чего начнём?</h1><p class="lead">Выберите, что вам ближе. Если вы уже что-то умеете, короткая проверка откроет нужную ступень.</p><div class="list">${PLACE.map(([n, t, d]) => `<button class="row" data-p="${n}"><span class="k"><i></i><span class="ar">${n}</span></span><span><b>${t}</b><small>${d}</small></span></button>`).join('')}</div></div></section>`;
   $('.back').onclick = () => location.hash = 'map';
-  $$('[data-p]').forEach(b => b.onclick = () => { S.seen = 1; save(); const n = +b.dataset.p; if (n === 1) return location.hash = 'l0';
+  $$('[data-p]').forEach(b => b.onclick = () => { S.seen = 1; save(); const n = +b.dataset.p; if (n === 1) return location.hash = goal().st === 1 ? goal().hash : 'st1';
     const pass = () => { LEVELS.filter(l => l.w < n).forEach((l, i) => { if (!done(l.id)) { S.steps[l.id] = 1; S.rev[l.id] = { b: 2, d: plus(1 + i % 14) }; } }); save(); };
-    need(() => run(n === 2 ? mix(LET).slice(0, 12).map((l, i) => (i % 2 ? T.hearName : T.pickName)(l, LET)) : n === 4 ? mixTasks() : ruleTasks(TAJWID.at(-1)).slice(0, 12), e => { const ok = e < 3; if (ok) pass();
+    need(() => run(n === 2 ? (C = ctxAt(LEVELS.find(x => x.id === 'g6')), mix(LET).slice(0, 12).map((l, i) => (i % 2 ? T.hearName : T.pickName)(l, LET))) : tasksOf(LEVELS.find(x => x.id === (n === 4 ? 'x3' : 't9'))).slice(0, 14), e => { const ok = e < 3; if (ok) pass();
       shell(100, `<h2>${ok ? 'Можно начинать отсюда' : 'Лучше начать чуть раньше'}</h2><p class="hint">Ошибок: ${e}. ${ok ? `Открыта ступень «${STAGES[n - 1].t}». Прежние уроки тоже доступны.` : 'Ничего страшного: пройдите предыдущую ступень, это закроет пробелы.'}</p>`, `${NEXT(ok ? 'К ступени' : 'Выбрать другую ступень')}`); $('#next').onclick = () => { if (ok) location.hash = 'st' + n; else viewPlace(); }; })); });
 };
 
@@ -527,6 +610,7 @@ const bindRec = (btn, listen) => {
 const lineOf = (s, a) => ayahWords(s, a).map((w, j) => `<button class="word" data-k="${wkey(s, a, j)}"><span class="ar">${w}</span></button>`).join('');
 const viewLadder = (l, more) => {
   const queue = [...(more || l.p.a)], total = queue.length; let ok = 0;
+  const arrange = (ws, url) => { stop(); dropRec(); shell(ok / total * 100, `<h2>Соберите этот аят по памяти</h2><p class="hint">Нажимайте слова по порядку, справа налево.</p><div class="slot qr" id="slot"></div><div class="taps">${mix(ws.map((w, j) => [w, j])).map(([w, j]) => `<button class="opt qr" data-j="${j}">${w}</button>`).join('')}</div>`, NEXT('Дальше')); $('#next').onclick = step; let i = 0; $$('[data-j]').forEach(b => b.onclick = () => { if (ws[b.dataset.j] === ws[i]) { i++; b.disabled = true; $('#slot').textContent = dsp(ws.slice(0, i).join(' ')); if (i === ws.length) play(url); } else { b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 450); } }); };
   const step = () => {
     stop(); dropRec(); const v = queue.shift();
     if (!v) { S.steps[l.id] = 1; today(); save(); shell(100, `<h2>${l.title}: шаг пройден</h2><p class="hint">Вы прочитали ${total} ${plural(total, 'аят', 'аята', 'аятов')} сами. Вернитесь к ним завтра: повторение закрепляет чтение.</p>${stageEnd(l.id)}`, `${nextBtn(l.id)}<button class="btn alt" id="re">Ещё аяты такой длины</button>`); bindNext(l.id); $('#re').onclick = () => { const have = new Set((more || l.p.a).map(String)), p = COURSE.pool.filter(x => x[2] >= Math.min(l.p.lo, 21) && x[2] <= l.p.hi && !have.has(x[0] + ',' + x[1])); viewLadder(l, mix(p).slice(0, 5).map(x => [x[0], x[1]])); }; return; }
@@ -534,7 +618,7 @@ const viewLadder = (l, more) => {
     shell(ok / total * 100, `<h2>Прочитайте вслух сами</h2><p class="hint">Сура ${SURAHS[s - 1][0]}, аят ${a}. Если слово не даётся, нажмите на него.</p><div class="line" id="ay">${lineOf(s, a)}</div>
       <div class="words"><button class="t main" id="hear">Сверить с чтецом</button><button class="t" id="rec">Записать себя</button><button class="t" id="mine" hidden>Послушать себя</button></div>`, `<button class="btn" id="yes">Получилось</button><button class="btn alt" id="no">Повторить позже</button>`);
     bindWords(); $('#hear').onclick = () => play(ayahUrl(s, a), $('#ay')); bindRec($('#rec'), $('#mine'));
-    $('#yes').onclick = () => { ok++; step(); }; $('#no').onclick = () => { queue.push(v); step(); };
+    $('#yes').onclick = () => { ok++; const ws = ayahWords(s, a); if (ok % 3 === 0 && ws.length > 2 && ws.length < 9) arrange(ws, ayahUrl(s, a)); else step(); }; $('#no').onclick = () => { queue.push(v); step(); };
   };
   step();
 };
@@ -577,7 +661,7 @@ const reader = o => {
   let times = 1, all = false, at = 0; const list = o.ayahs, basm = D.surahs[0].ayahs[0].map(w => w.t).join(' '), gl = o.gloss;
   const sw = (id, t, on, note = '') => `<label class="sw"><span><b>${t}</b>${note ? `<small>${note}</small>` : ''}</span><input type="checkbox" role="switch" id="${id}"${on ? ' checked' : ''}></label>`;
   const line = (s, a) => { const ws = ayahWords(s, a), html = S.tj ? tint(ws) : ws, g = gl && gl[a - 1].split('|'); return ws.map((w, j) => `<button class="word" data-k="${wkey(s, a, j)}"><span class="ar">${html[j]}</span>${g ? `<small>${g[j]}</small>` : ''}</button>`).join(''); };
-  app.innerHTML = `<div class="read${S.gloss || !gl ? '' : ' nogloss'}" style="--fs:${S.fs}"><header><div class="wrap"><button class="x">${o.backText}</button><h1>${o.title}</h1><p>${o.sub}</p></div></header>
+  app.innerHTML = dsp(`<div class="read${S.gloss || !gl ? '' : ' nogloss'}" style="--fs:${S.fs}"><header><div class="wrap"><button class="x">${o.backText}</button><h1>${o.title}</h1><p>${o.sub}</p></div></header>
   <div class="wrap"><div id="lg"${S.tj ? '' : ' hidden'}>${LEGEND()}</div>${list.map(([s, a], i) => `${a === 1 ? `${o.heads ? `<h2 class="sname" id="su${s}">${s}. ${SURAHS[s - 1][0]}<small>${SURAHS[s - 1][1]}</small></h2>` : ''}${s === 1 || s === 9 ? '' : `<p class="basm" title="${L.basmala}">${basm}</p>`}` : ''}<div class="ayah" data-a="${i}"><div class="line">${line(s, a)}</div><p class="tr" hidden></p><button class="go" aria-label="Слушать аят ${a}">${PLAY}${o.heads ? `${s}:${a}` : `Аят ${a}`}</button></div>`).join('')}
   <div class="fin">${o.fin}</div></div>
   <div class="dock"><button id="opt" class="dk" aria-haspopup="dialog">${svg('set')}<span>Вид и звук</span></button><button id="all" class="dplay" aria-label="Слушать подряд">${PLAY}</button><button id="rec" class="dk">${MIC}<span>Записать себя</span></button><button id="mine" class="dk" hidden>${PLAY}<span>Послушать себя</span></button></div>
@@ -587,7 +671,7 @@ const reader = o => {
     <div class="pick"><b>Скорость чтеца</b><div class="seg" id="sp">${[.75, .9, 1].map(v => `<button data-v="${v}" aria-pressed="${v === S.speed}">${v === 1 ? 'Обычная' : v === .75 ? 'Медленно' : 'Чуть медленнее'}</button>`).join('')}</div></div>
     <div class="pick"><b>Повторять каждый аят</b><div class="seg" id="rep">${[1, 3, 5].map(v => `<button data-v="${v}" aria-pressed="${v === 1}">${v} ${plural(v, 'раз', 'раза', 'раз')}</button>`).join('')}</div></div>
     <label class="pick"><b>Чтец</b><select id="who">${RECITERS.map((r, i) => `<option value="${i}"${i === S.reciter ? ' selected' : ''}>${r[0]}</option>`).join('')}</select></label>
-    <button class="btn" id="shut">Готово</button></dialog></div>`;
+    <button class="btn" id="shut">Готово</button></dialog></div>`);
   scrollTo({ top: 0, behavior: 'instant' }); if (o.jump) $('#su' + o.jump)?.scrollIntoView({ block: 'start', behavior: 'instant' });
   const root = $('.read'), main = $('#all'), sheet = $('#sheet'), label = () => { main.innerHTML = all ? PAUSE : PLAY; main.setAttribute('aria-label', all ? 'Остановить' : 'Слушать подряд'); };
   const ayah = (i, left, chain) => { const el = $(`[data-a="${i}"]`), [s, a] = list[i]; at = i; if (chain) el.scrollIntoView({ block: 'center' });
@@ -602,7 +686,7 @@ const reader = o => {
   $('#opt').onclick = () => sheet.showModal(); $('#shut').onclick = () => sheet.close(); sheet.onclick = e => { if (e.target === sheet) sheet.close(); };
   $('#hide').onchange = e => { root.classList.toggle('hide', e.target.checked); $$('.seen').forEach(x => x.classList.remove('seen')); };
   if (gl) $('#gl').onchange = e => { S.gloss = e.target.checked; save(); root.classList.toggle('nogloss', !S.gloss); };
-  $('#tj').onchange = e => { S.tj = e.target.checked; save(); $('#lg').hidden = !S.tj; list.forEach(([s, a], i) => $(`[data-a="${i}"] .line`).innerHTML = line(s, a)); taps(); };
+  $('#tj').onchange = e => { S.tj = e.target.checked; save(); $('#lg').hidden = !S.tj; list.forEach(([s, a], i) => $(`[data-a="${i}"] .line`).innerHTML = dsp(line(s, a))); taps(); };
   const showTr = async on => { const ps = $$('.tr'); if (!on) return ps.forEach(p => p.hidden = true); if (!TR.has(o.trq)) toast('Загружаю перевод.');
     try { const t = await meaning(o.trq, o.trq); if (t.length !== ps.length) throw new Error('число аятов'); if (S.tr) ps.forEach((p, i) => { p.textContent = t[i]; p.hidden = false; }); } catch { if (root.isConnected) toast('Перевод не загрузился. Проверьте интернет и включите его ещё раз.'); } };
   $('#tr').onchange = e => { S.tr = e.target.checked; save(); showTr(S.tr); }; if (S.tr) showTr(true);
@@ -616,17 +700,17 @@ const reader = o => {
 const viewHelp = () => {
   const sec = (id, t, body) => `<section id="${id}"><h2>${t}</h2>${body}</section>`;
   app.innerHTML = `<div class="help"><header class="world w1"><div class="wrap"><h1>Справка</h1><p class="lead">Все буквы, знаки и правила в одном месте. Нажмите на букву, чтобы услышать её и увидеть, где рождается звук.</p></div></header><div class="wrap">
-    ${sec('h-let', 'Буквы', `<div class="grid28">${LET.map(l => `<button data-l="${l.c}"><span class="ar">${l.c}</span><small>${l.name}</small></button>`).join('')}</div>`)}
+    ${sec('h-let', 'Буквы', `<div class="grid28">${LET.map(l => `<button data-l="${l.c}"${done('l' + LET.indexOf(l)) ? '' : ' class="new"'}><span class="ar">${l.c}</span><small>${l.name}</small></button>`).join('')}</div>`)}
     ${sec('h-har', 'Огласовки и знаки', `<div class="signs">${[...L.reading.filter(r => !['signs', 'tajwid', 'al'].includes(r.kind)).map(r => [r.sign, r.name]), ...L.reading.find(r => r.signs).signs].map(s => `<div><span class="ar">${s[0]}</span><span>${s[1]}</span></div>`).join('')}</div>`)}
-    ${sec('h-taj', 'Правила таджвида', [L.reading.find(r => r.kind === 'tajwid'), ...TAJWID.filter(r => !r.exam), SILENT, SPECIAL].map(r => `<details><summary>${r.name}</summary>${r.text.map(t => `<p>${t}</p>`).join('')}${r.rules ? r.rules.map(x => `<p><b>${x[0]}</b> <span class="ar">${[...x[1]].join(' ')}</span><br>${x[2]}</p>`).join('') : ''}${r.places ? r.places.map(([s, a, k, d]) => `<p><b>${k}</b>, ${SURAHS[s - 1][0]} ${s}:${a}. ${d}</p>`).join('') : ''}</details>`).join(''))}
+    ${sec('h-taj', 'Правила таджвида', [L.reading.find(r => r.kind === 'tajwid'), ...TAJWID.filter(r => !r.exam), SILENT, SPECIAL].map(r => `<details><summary>${r.name}</summary>${r.text.map(t => `<p>${ara(t)}</p>`).join('')}${r.rules ? r.rules.map(x => `<p><b>${x[0]}</b> <span class="ar">${[...x[1]].join(' ')}</span><br>${x[2]}</p>`).join('') : ''}${r.places ? r.places.map(([s, a, k, d]) => `<p><b>${k}</b>, ${SURAHS[s - 1][0]} ${s}:${a}. ${d}</p>`).join('') : ''}</details>`).join(''))}
     ${sec('h-stop', 'Знаки остановки', `<div class="signs">${TAJWID.find(r => r.signs).signs.map(s => `<div><span class="ar">${s[0]}</span><span>${s[1]}</span></div>`).join('')}</div>`)}
     ${sec('h-col', 'Цвета таджвида', `<p>Включаются во время чтения, в окне «Вид и звук».</p>${LEGEND()}`)}
     ${sec('h-ter', 'Словарик', `<dl>${TERMS.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`)}
   </div><dialog class="sheet" id="sheet"></dialog>${NAV('help')}</div>`;
   scrollTo({ top: 0, behavior: 'instant' });
   const sheet = $('#sheet'); sheet.onclick = e => { if (e.target === sheet) sheet.close(); }; sheet.onclose = () => stop();
-  $$('[data-l]').forEach(b => b.onclick = () => { const c = b.dataset.l, l = LET.find(x => x.c === c), m = LETTER_MORE[c];
-    sheet.setAttribute('aria-label', 'Буква ' + l.name); sheet.innerHTML = `<div class="sheethead"><span class="ar">${c}</span><h2>${l.name}</h2></div>${say3(c)}<p>${l.how}</p><div class="where">${MOUTH(c)}</div><div class="tips"><p><b>Попробуйте.</b> ${m.try}</p><p class="miss"><b>Частая ошибка.</b> ${m.miss}</p></div>${formsOf(c)}${wordBtns(D.letters[c], c)}<button class="btn" id="shut">Закрыть</button>`;
+  $$('[data-l]').forEach(b => b.onclick = () => { const c = b.dataset.l, l = LET.find(x => x.c === c), m = LETTER_MORE[c]; C = null;
+    sheet.setAttribute('aria-label', 'Буква ' + l.name); sheet.innerHTML = `<div class="sheethead"><span class="ar">${c}</span><h2>${l.name}</h2></div>${say3(c)}<p>${l.how}</p><div class="where">${MOUTH(c)}</div><div class="tips"><p><b>Попробуйте.</b> ${ara(m.try)}</p><p class="miss"><b>Частая ошибка.</b> ${ara(m.miss)}</p></div>${formsOf(c)}${ctxDone().lex.some(w => w.n.includes(c)) ? `<h3>Слова, которые вы уже можете прочитать</h3>${wordBtns(ctxDone().lex.filter(w => w.n.includes(c)).slice(0, 4), c)}` : ''}<button class="btn" id="shut">Закрыть</button>`;
     bindSay(c, sheet); bindWords(); $('#shut').onclick = () => sheet.close(); sheet.showModal(); sheet.scrollTop = 0; });
 };
 
@@ -641,7 +725,7 @@ const viewSet = () => {
   $('#all').onchange = e => { S.all = e.target.checked; save(); }; $('#fx').onchange = e => { S.fx = e.target.checked; save(); ding(true); }; $$('#gl2 button').forEach(b => b.onclick = () => { S.goal = +b.dataset.v; save(); $$('#gl2 button').forEach(x => x.setAttribute('aria-pressed', x === b)); }); $('#plc').onclick = () => location.hash = 'place';
   $('#cp').onclick = async () => { const c = 'ALIF1.' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); try { await navigator.clipboard.writeText(c); toast('Код скопирован.'); } catch { $('#code').value = c; $('#code').select(); toast('Скопируйте код из поля.'); } };
   $('#ld').onclick = () => { try { const t = $('#code').value.trim(); if (!t.startsWith('ALIF1.')) throw 0; const d = JSON.parse(decodeURIComponent(escape(atob(t.slice(6))))); const ok = d && [d.stars, d.steps, d.pages, d.read, d.rev, d.err].every(x => x && typeof x === 'object') && Array.isArray(d.days) && d.bm > 0 && d.bm < 605; if (!ok) throw 0; for (const k of Object.keys(S)) if (typeof d[k] === typeof S[k] && d[k] !== null) S[k] = d[k]; if (!RECITERS[S.reciter]) S.reciter = 0; save(); toast('Прогресс загружен.'); location.hash = 'map'; } catch { toast('Код не подошёл. Скопируйте его целиком.'); } };
-  let sure = 0; $('#wipe').onclick = e => { if (!sure++) { e.target.textContent = 'Нажмите ещё раз, чтобы стереть'; return; } Object.assign(S, { stars: {}, err: {}, days: [], read: {}, steps: {}, pages: {}, rev: {}, log: {}, mem: {}, best: 0, bm: 1 }); save(); location.hash = 'map'; };
+  let sure = 0; $('#wipe').onclick = e => { if (!sure++) { e.target.textContent = 'Нажмите ещё раз, чтобы стереть'; return; } Object.assign(S, { stars: {}, err: {}, days: [], read: {}, steps: {}, pages: {}, rev: {}, log: {}, mem: {}, use: {}, met: {}, best: 0, best2: 0, bm: 1 }); save(); location.hash = 'map'; };
 };
 const viewSurah = n => {
   const [t, m] = SURAHS[n - 1], about = L.surahs[n]?.[2] || '', i = SHORT.indexOf(n), nx = SHORT[i + 1];
@@ -674,5 +758,5 @@ const route = () => {
   viewMap(); scrollTo({ top: 0, behavior: 'instant' });
 };
 addEventListener('hashchange', route); route();
-window.ALIF = { runT: t => run(t, () => {}), KIND, T, GAMES, tasksOf, pairTasks, due, plan, tint, LEVELS, letterTasks, readingTasks, reviewTasks, joinTasks, ruleTasks, mixTasks, qalTask, need, pageAyahs, pageOf, juzPages, LET, AL, parts, S, SHORT, goal };
+window.ALIF = { player, ctxAt, ctxDone, plainFor, dsp, get C() { return C; }, runT: t => run(t, () => {}), KIND, T, GAMES, tasksOf, pairTasks, due, plan, tint, LEVELS, need, pageAyahs, pageOf, juzPages, LET, AL, parts, S, SHORT, goal };
 }
