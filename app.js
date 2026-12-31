@@ -202,7 +202,8 @@ const compose = (must, cands, n) => {
 };
 const letterC = (l, pool) => [() => T.hearName(l, pool), () => T.pickLetter(l, pool), () => T.pickName(l, pool), () => T.look(l, pool), () => T.same(l, pool), () => T.which(l, pool), () => T.odd(l, pool), () => T.grid(l, pool), () => T.sort(l, pool), () => T.flash(l, pool), () => T.pos(l), () => T.trace(l)];
 const sylC = (l, pool) => C.v.length ? [() => T.sylHear(l, pool), () => T.sylWhich(l, pool), () => T.sylMix(l, pool), () => T.sylVow(l), () => T.sylSay(l), () => T.sylFlash(l, pool), () => T.sylRow(mix(pool).concat(l))] : [];
-const wordC = ws => ws.length ? [() => T.wHear(one(ws), C.lex), () => T.wRead(one(ws)), () => T.wBuild(one(ws), C.lex.length < 40), () => T.wMiss(one(ws)), () => T.wHar(one(ws)), () => T.wSyl(one(ws)), () => T.wCut(one(ws)), () => T.wCount(one(ws)), () => T.spot(one(ws)), () => T.marks(one(ws)), () => T.wMatch(mix(ws.length > 5 ? ws : C.lex).slice(0, 3)), () => T.wRow(mix(ws.length > 5 ? ws : C.lex).slice(0, 4))] : [];
+const wordC = ws0 => wordC1([...new Set(ws0)]);
+const wordC1 = ws => ws.length ? [() => T.wHear(one(ws), C.lex), () => T.wRead(one(ws)), () => T.wBuild(one(ws), C.lex.length < 40), () => T.wMiss(one(ws)), () => T.wHar(one(ws)), () => T.wSyl(one(ws)), () => T.wCut(one(ws)), () => T.wCount(one(ws)), () => T.spot(one(ws)), () => T.marks(one(ws)), () => T.wMatch(mix(ws.length > 5 ? ws : C.lex).slice(0, 3)), () => T.wRow(mix(ws.length > 5 ? ws : C.lex).slice(0, 4))] : [];
 const withLetter = c => C.lex.filter(w => w.n.includes(c));
 const letterTasks = i => {
   const l = LET[i], pool = C.letters, old = pool.filter(x => x !== l), last = mix(pool.slice(-6)).slice(0, 4);
